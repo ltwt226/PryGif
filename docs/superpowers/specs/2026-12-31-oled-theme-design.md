@@ -30,19 +30,19 @@ The user approved the palette and single-shared-preference behavior, with the de
 
 ### Storage and root attribute
 
-- `PALETTE_STORAGE_KEY = 'xgif.palette.v1'` remains popup-local Web Storage. Only non-default palettes are stored (`oled`, `legacy-slate`); missing/`aubergine-neutral` means the default. Legacy stored `aubergine-neutral` and `legacy-slate` values remain valid.
-- `data-xgif-palette` is **always set on the document root** after initialization/boot, including for the default (`aubergine-neutral`). This makes the applied palette authoritative in the DOM, so reopening Settings after a blocked Web Storage write still shows the applied palette, including when returning to the default.
-- `public/theme-boot.js` reads mode and palette before first paint: sets `data-xgif-theme` only for `light`/`dark`; always sets `data-xgif-palette` to `oled`/`legacy-slate` if stored, otherwise `aubergine-neutral`.
+- `PALETTE_STORAGE_KEY = 'prygif.palette.v1'` remains popup-local Web Storage. Only non-default palettes are stored (`oled`, `legacy-slate`); missing/`aubergine-neutral` means the default. Legacy stored `aubergine-neutral` and `legacy-slate` values remain valid.
+- `data-prygif-palette` is **always set on the document root** after initialization/boot, including for the default (`aubergine-neutral`). This makes the applied palette authoritative in the DOM, so reopening Settings after a blocked Web Storage write still shows the applied palette, including when returning to the default.
+- `public/theme-boot.js` reads mode and palette before first paint: sets `data-prygif-theme` only for `light`/`dark`; always sets `data-prygif-palette` to `oled`/`legacy-slate` if stored, otherwise `aubergine-neutral`.
 - `applyThemePalette` always sets the attribute; `saveThemePalette` removes the storage key for the default.
 
 ### CSS palette blocks
 
-- `:root, [data-xgif-palette='aubergine-neutral']` holds the default Aubergine Neutral tokens (dark bg `#0b0b0c`, violet-tinted surface `#181420`, Aubergine accent/warning; light tokens unchanged).
-- `[data-xgif-palette='oled']`:
+- `:root, [data-prygif-palette='aubergine-neutral']` holds the default Aubergine Neutral tokens (dark bg `#0b0b0c`, violet-tinted surface `#181420`, Aubergine accent/warning; light tokens unchanged).
+- `[data-prygif-palette='oled']`:
   - dark column: pure black `#000000` background with near-black violet surfaces and darker controls/selected fills; dark tokens below.
   - light column: identical to Aubergine Neutral's light tokens. This makes OLED's light fallback automatic and CSS-only even before React updates the picker (Browser mode live switches included).
-- `[data-xgif-palette='legacy-slate']`: unchanged from v0.3.1 (blue accent `#0b63ce`/`#6cb6ff`, yellow warning).
-- Remove the `:root, [data-xgif-palette='aubergine']` block entirely.
+- `[data-prygif-palette='legacy-slate']`: unchanged from v0.3.1 (blue accent `#0b63ce`/`#6cb6ff`, yellow warning).
+- Remove the `:root, [data-prygif-palette='aubergine']` block entirely.
 
 ### OLED dark tokens
 
@@ -81,13 +81,13 @@ Light column = Aubergine Neutral light tokens for every token. All contrast floo
 - Settings Theme section renders only the palettes available for the effective mode, using the checked state from `resolveThemePaletteForMode(palette, effectiveMode)`.
 - Existing note `Light/dark mode stays in the header.` stays. In effective light mode, an additional note reads `OLED is available in dark mode.` (light mode has one fewer theme card, so Settings still fits 380×600).
 - Swatches render only for the visible palettes. OLED swatch strip uses its own tokens; the background swatch is pure black.
-- Settings listens for effective mode changes: root `data-xgif-theme` attribute mutations (header toggle) and `matchMedia` change events (Browser mode/system changes).
+- Settings listens for effective mode changes: root `data-prygif-theme` attribute mutations (header toggle) and `matchMedia` change events (Browser mode/system changes).
 
 ## Implementation notes
 
 - `lib/theme.ts`: palette list/labels/default updates; `themePalettesForMode(mode)`, `resolveThemePaletteForMode(palette, mode)`; `applyThemePalette` always set attr; `initializeTheme` still applies both; add hook `useEffectiveThemeMode()` (React) or equivalent local helper, tested with mocked `matchMedia` and root mutations.
 - `components/popup/SettingsView.tsx`: compute effective mode, filter theme options, resolve checked palette, render light-mode OLED note, keep palette state reading root attr/storage on mount.
-- `public/theme-boot.js`: always set `data-xgif-palette` (stored non-default or `aubergine-neutral`).
+- `public/theme-boot.js`: always set `data-prygif-palette` (stored non-default or `aubergine-neutral`).
 - `entrypoints/popup/style.css`: replace Aubergine root block with Neutral default; add OLED block; keep Legacy Slate block.
 - Existing theme/card CSS uses tokens, so OLED dark look needs no component CSS changes beyond token remapping. Header/metrics unchanged.
 

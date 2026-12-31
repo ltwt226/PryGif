@@ -5,8 +5,8 @@ export const THEME_PREFERENCES = ['browser', 'light', 'dark'] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 export type EffectiveThemeMode = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'xgif.theme.v1';
-export const THEME_ROOT_ATTRIBUTE = 'data-xgif-theme';
+export const THEME_STORAGE_KEY = 'prygif.theme.v1';
+export const THEME_ROOT_ATTRIBUTE = 'data-prygif-theme';
 
 export const THEME_PALETTES = ['oled', 'aubergine-neutral', 'legacy-slate'] as const;
 export type ThemePalette = (typeof THEME_PALETTES)[number];
@@ -16,8 +16,8 @@ export const THEME_PALETTE_LABELS: Record<ThemePalette, string> = {
   'legacy-slate': 'Legacy Slate',
 };
 export const DEFAULT_THEME_PALETTE: ThemePalette = 'aubergine-neutral';
-export const PALETTE_STORAGE_KEY = 'xgif.palette.v1';
-export const PALETTE_ROOT_ATTRIBUTE = 'data-xgif-palette';
+export const PALETTE_STORAGE_KEY = 'prygif.palette.v1';
+export const PALETTE_ROOT_ATTRIBUTE = 'data-prygif-palette';
 
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'setItem' | 'removeItem'>;

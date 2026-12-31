@@ -34,7 +34,7 @@ let requestCounter = 0;
 function nextRequestId(): string {
   requestCounter = (requestCounter + 1) % Number.MAX_SAFE_INTEGER;
   const random = Math.random().toString(36).slice(2, 10);
-  return `xgif-${Date.now().toString(36)}-${requestCounter.toString(36)}-${random}`;
+  return `prygif-${Date.now().toString(36)}-${requestCounter.toString(36)}-${random}`;
 }
 
 function normalizeDuration(value: number | undefined, fallback: number): number {

@@ -158,10 +158,10 @@ describe('getOffscreenProbe', () => {
 describe('waitForDownloadWith', () => {
   it('returns the basename of a completed download', async () => {
     const result = await waitForDownloadWith({
-      search: async () => [{ id: 7, state: 'complete', filename: 'C:\\Users\\me\\Downloads\\xgif-x.gif' }],
+      search: async () => [{ id: 7, state: 'complete', filename: 'C:\\Users\\me\\Downloads\\prygif-x.gif' }],
       downloadId: 7,
     });
-    expect(result).toEqual({ savedName: 'xgif-x.gif' });
+    expect(result).toEqual({ savedName: 'prygif-x.gif' });
   });
 
   it('returns no savedName when the completed download has no filename', async () => {

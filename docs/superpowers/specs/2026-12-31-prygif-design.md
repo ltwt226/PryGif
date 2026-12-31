@@ -1,27 +1,27 @@
-# XGif design
+# PryGif design
 
 - **Date:** 2026-12-31
 - **Status:** Approved (2026-12-31)
-- **Working title:** XGif
+- **Name:** PryGif
 - **Target:** Brave on desktop (Windows), Manifest V3 Chromium extension
 
 ## 1. Intent
 
-XGif replaces a manual multi-site workflow for saving media from an X post. Instead of opening a third-party downloader, choosing a quality there, uploading the file to Ezgif, downloading a GIF, and sometimes running a separate optimizer, the user opens a post in X, clicks the XGif icon in Brave's toolbar, confirms, and gets a ready-to-share `.gif` in Downloads.
+PryGif replaces a manual multi-site workflow for saving media from an X post. Instead of opening a third-party downloader, choosing a quality there, uploading the file to Ezgif, downloading a GIF, and sometimes running a separate optimizer, the user opens a post in X, clicks the PryGif icon in Brave's toolbar, confirms, and gets a ready-to-share `.gif` in Downloads.
 
-The project exists to remove site hopping, manual uploads, and dependence on third-party services. Everything happens locally in the browser. XGif uses mature media engines—FFmpeg and gifsicle—rather than a hand-written GIF encoder, and does not upload anything to a server.
+The project exists to remove site hopping, manual uploads, and dependence on third-party services. Everything happens locally in the browser. PryGif uses mature media engines—FFmpeg and gifsicle—rather than a hand-written GIF encoder, and does not upload anything to a server.
 
 ## 2. Goals, non-goals, anti-goals
 
 ### Goals
 
 - One obvious action on a focused X post: click the toolbar icon, confirm in the popup, receive a GIF.
-- Let the user cancel an active conversion so a slow, unwanted, or stuck job never traps XGif.
+- Let the user cancel an active conversion so a slow, unwanted, or stuck job never traps PryGif.
 - Produce a true `.gif` for both regular video posts and X "GIF" posts (which X serves as silent looping MP4s).
 - Download the highest-quality MP4 variant X offers for the selected media.
 - Offer three zero-config quality presets: **Match source** (default, capped at 1080p), **Balanced** (≤720p short side, ≤15 fps), and **Compact** (≤480p short side, ≤15 fps).
 - Apply exactly one light optimization pass per finished GIF: gifsicle `-O2 --lossy=30`.
-- Save automatically to Brave's Downloads folder as `xgif-YYYY-MM-DD_HH-MM-SS.gif` (local time); save only the GIF.
+- Save automatically to Brave's Downloads folder as `prygif-YYYY-MM-DD_HH-MM-SS.gif` (local time); save only the GIF.
 - Show clear progress and a result with filename, actual size, and "Show in folder"; the job continues if the popup closes.
 - Work one job at a time, with job records modeled so a queue can be added later without redesign.
 - Keep all processing local, with no login flow, no remote code, and no paid or hosted services.
@@ -36,7 +36,7 @@ The project exists to remove site hopping, manual uploads, and dependence on thi
 - History browser, gallery, library manager, batch mode, queue UI, or keyboard shortcuts.
 - Per-post buttons or any other UI injected into X.
 - Login flows, credential storage, or bypassing X's access controls.
-- Long-video trimming/cropping. XGif converts the full clip or fails with a clear message.
+- Long-video trimming/cropping. PryGif converts the full clip or fails with a clear message.
 - System notifications.
 
 ### Anti-goals
@@ -50,7 +50,7 @@ The project exists to remove site hopping, manual uploads, and dependence on thi
 ## 3. Constraints and assumptions
 
 - **Delivery shape:** a pure Brave extension; local, in-browser conversion. No helper, desktop app, or remote service (recorded in `decisions.md`).
-- **User/session:** the user is logged in to X in Brave. XGif uses whatever the active page/session can see and play. Public, logged-in-only, age-restricted, and follower-only/protected posts are treated the same: if the post's media is visible/playable, it can be grabbed; otherwise the popup reports that no media could be found or accessed. No bypassing.
+- **User/session:** the user is logged in to X in Brave. PryGif uses whatever the active page/session can see and play. Public, logged-in-only, age-restricted, and follower-only/protected posts are treated the same: if the post's media is visible/playable, it can be grabbed; otherwise the popup reports that no media could be found or accessed. No bypassing.
 - **Media scope:** the focal post only, identified by the status ID in the page URL. Photos, replies, and quoted posts are excluded. If the focal post itself contains multiple videos/X GIFs, the popup offers a picker.
 - **Size/time expectations:** clips are usually a few seconds and the user accepts waiting. A 4.5 s, 704×1248 video produced a 31.1 MB GIF in ~30.5 s during the spike; a 10 s 1080p60 stress clip produced 609 MB in ~6 m 43 s. Match source can therefore produce very large files; this is accepted for now. Balanced/Compact are intended for smaller/faster results.
 - **Runtime:** Chromium Manifest V3 as supported by the installed Brave (159+ observed). WXT 0.21 requires Node 22+ for development; Node is installed on the user's machine for future implementation work.
@@ -75,7 +75,7 @@ Approach A also includes the extension shell: **TypeScript, WXT, and a React pop
 
 ### 5.1 Supported page and activation
 
-XGif does nothing until the user clicks its toolbar icon. There are no injected buttons, no right-click menu items, and no page-level modifications.
+PryGif does nothing until the user clicks its toolbar icon. There are no injected buttons, no right-click menu items, and no page-level modifications.
 
 A URL is an eligible focused post when:
 
@@ -92,8 +92,8 @@ All other pages (home feed, profiles, search, notifications, `/status/<id>/analy
    - If the status has not been seen yet (for example, the user clicked the icon while X was still loading the post), the relay waits for a late-arrival notification from the hook for a bounded time (initial 5 s, tunable). It stops waiting as soon as the status arrives.
 2. **No media / extraction problems.**
    - If the status was seen and has no usable video/X GIF: **"No video or GIF found in this post."** No Grab button.
-   - If the wait times out before the status is seen: **"XGif couldn't read this post yet. Wait for the post to finish loading, then open XGif again."** No Grab button. This is distinct from a confirmed no-media post.
-   - If the relay cannot be reached (for example, the extension was just installed/reloaded and the tab has not been reloaded): explain that XGif could not read the page and tell the user to reload the post once and try again. Show no Grab button.
+   - If the wait times out before the status is seen: **"PryGif couldn't read this post yet. Wait for the post to finish loading, then open PryGif again."** No Grab button. This is distinct from a confirmed no-media post.
+   - If the relay cannot be reached (for example, the extension was just installed/reloaded and the tab has not been reloaded): explain that PryGif could not read the page and tell the user to reload the post once and try again. Show no Grab button.
    - If the MAIN-world capture hook did not initialize, use the same reload guidance.
 3. **Media selection.**
    - **One video/X GIF:** show a one-line summary (type, duration if known, dimensions, and the selected highest-quality variant) with no picker.
@@ -106,7 +106,7 @@ All other pages (home feed, profiles, search, notifications, `/status/<id>/analy
 
    All presets scale down only and never upscale. No custom fields and no size estimates. The chosen preset is saved locally immediately and restored the next time the popup opens.
 5. **Long-clip warning.** If the selected item's known duration exceeds a tunable threshold (initial 60 s), show the duration and warn that the GIF will be very large and that conversion may be slow or fail. The primary button changes from **"Grab as GIF"** to **"Grab anyway"**. There is no automatic trim and no hard duration cap. If duration is unknown, do not warn.
-6. **Busy state.** If a job is already active, the primary action is disabled and the popup explains: **"XGif is still working on the previous GIF."** The job progress card is shown; the preset selector may still display the remembered choice. One grab at a time in v1.
+6. **Busy state.** If a job is already active, the primary action is disabled and the popup explains: **"PryGif is still working on the previous GIF."** The job progress card is shown; the preset selector may still display the remembered choice. One grab at a time in v1.
 7. **Start.** Pressing the button sends the selected media item and preset to the background worker. The popup switches to the job progress card.
 8. **Progress.** The card shows plain stages without fake percentages: **"Converting…"** (covers fetching + conversion), then **"Optimizing…"**, plus a note that closing the popup will not cancel the job. The toolbar icon shows a busy badge. While the job is fetching, converting, or optimizing, the card also shows a small **Cancel** button. Clicking it immediately stops the job (terminating the conversion workers), marks it cancelled (shown as "Stopped"), clears the busy state, and saves no file. Cancel is not offered once the download has started.
 9. **Completion.** The card shows **"Saved to Downloads"**, the saved filename, the actual file size, and a **"Show in folder"** button. It stays visible until the user dismisses it (or starts another job, which replaces it) and is restored if the popup is reopened later. Older result cards are not kept or stacked. No timing diagnostics appear in the product UI (those were spike-only).
@@ -122,7 +122,7 @@ All other pages (home feed, profiles, search, notifications, `/status/<id>/analy
 ### 5.4 Popup wireframe (text)
 
 ```text
-XGif  v<version>                          [local only]
+PryGif  v<version>                          [local only]
 ──────────────────────────────────────────────────────
 @handle                             status 1234567890
 
@@ -145,7 +145,7 @@ Saved to Downloads · filename · size [ Show in folder ]
 Dismiss
 ```
 
-The exact visual styling is left to the builder; the states, labels, and one-primary-action structure above are the design. The header shows the extension version (`v<version>`, read from the built manifest) next to XGif so the loaded build is easy to identify.
+The exact visual styling is left to the builder; the states, labels, and one-primary-action structure above are the design. The header shows the extension version (`v<version>`, read from the built manifest) next to PryGif so the loaded build is easy to identify.
 
 ## 6. Architecture
 
@@ -272,8 +272,8 @@ The result message to the background carries: job ID, Blob URL, final byte count
 
 Use `chrome.storage.local` (suggested keys, builder may refine names):
 
-- `xgif.lastPreset`: `PresetId` (default `match-source`).
-- `xgif.jobs`: array of `JobRecord`, newest first, all non-terminal jobs plus only the newest terminal job (the latest result notification).
+- `prygif.lastPreset`: `PresetId` (default `match-source`).
+- `prygif.jobs`: array of `JobRecord`, newest first, all non-terminal jobs plus only the newest terminal job (the latest result notification).
 - A short schema version on stored data for future migrations.
 
 ```ts
@@ -330,14 +330,14 @@ queued → fetching → converting → optimizing → saving → done
 - "Converting…" in the popup covers `fetching` and `converting`; "Optimizing…" covers `optimizing`; `saving` is normally too short to need its own label.
 - **One active job v1:** the background starts a job only when no non-terminal job exists. `dispatchNextJob()` is written generically (pick the oldest `queued` job when idle) so a future queue only needs to allow creating jobs while another is active and adding queue UI. The offscreen document still executes one job at a time.
 - **Reconcile:** on worker startup, popup open, and the popup's periodic nudge while a job is active, run the ownership/reattach protocol in §6.4: matched live offscreen jobs are reattached; matched `result-ready` jobs enter the idempotent save flow; `saving` jobs with a persisted `downloadId` resume waiting without saving again; `saving` jobs without one fail as interrupted; non-terminal jobs without a matching owner fail as interrupted. Badge and busy state are corrected.
-- **Preset memory:** changing the selector persists immediately in `xgif.lastPreset`; starting a job snapshots the preset into the job record. A future queue uses the snapshot, not the current selector.
-- **Dismiss:** removes a terminal job from `xgif.jobs`; if it was the last job, the badge returns to idle. Download files are untouched.
+- **Preset memory:** changing the selector persists immediately in `prygif.lastPreset`; starting a job snapshots the preset into the job record. A future queue uses the snapshot, not the current selector.
+- **Dismiss:** removes a terminal job from `prygif.jobs`; if it was the last job, the badge returns to idle. Download files are untouched.
 - **Cancel:** allowed while the job is `queued`, `fetching`, `converting`, or `optimizing`; not while `saving` (a download has already started). Cancelling closes the offscreen document (terminating its workers), marks the job `cancelled`, ignores late offscreen messages for that job ID, clears the busy state/badge, and returns the worker to idle. Cancelled jobs are terminal and dismissable like errors; no file is saved.
 - **Failure cleanup:** mark job `error`, set badge `!`, close the offscreen document if it exists, leave prior jobs/privacy intact.
 
 ### 6.7 Saving
 
-- Filename is generated when the job is created using local time: `xgif-YYYY-MM-DD_HH-MM-SS.gif` (24-hour clock, zero-padded, e.g. `xgif-2026-12-31_14-05-32.gif`).
+- Filename is generated when the job is created using local time: `prygif-YYYY-MM-DD_HH-MM-SS.gif` (24-hour clock, zero-padded, e.g. `prygif-2026-12-31_14-05-32.gif`).
 - Saving uses the browser downloads API from the background worker with `filename`, `saveAs: false`, and `conflictAction: "uniquify"`; if a filename conflict occurs (for example two jobs finishing in the same second via a future queue), the browser appends its usual suffix. If Brave is configured to prompt for a save location, that browser behavior still applies.
 - Only the finished `.gif` is saved: no source video, no sidecar/metadata files, no subfolder, no library database.
 - "Show in folder" invokes the downloads API's show action for the saved download ID; if the browser no longer knows that download, show a plain message/dismiss action rather than failing silently.
@@ -416,11 +416,11 @@ Run on X before calling the feature done: example X GIF post; a regular video po
 
 ### Acceptance criteria
 
-- On a supported focused post page in Brave, clicking the XGif icon and confirming produces a valid infinitely looping `.gif` saved to Downloads as `xgif-YYYY-MM-DD_HH-MM-SS.gif`; the popup shows Saved to Downloads, the filename, actual size, and Show in folder.
+- On a supported focused post page in Brave, clicking the PryGif icon and confirming produces a valid infinitely looping `.gif` saved to Downloads as `prygif-YYYY-MM-DD_HH-MM-SS.gif`; the popup shows Saved to Downloads, the filename, actual size, and Show in folder.
 - X "GIF" posts produce true GIFs; regular video posts pick the highest-bitrate MP4 variant; focal-post filtering ignores replies/quotes/photos.
 - Presets implement the documented caps and defaults; Match source is default; preset choice persists; no estimates/custom controls exist.
 - Long clips warn and remain untruncated unless the user proceeds; one job runs at a time; closing the popup does not cancel it; failures are reported and clear busy state.
-- An active job can be cancelled before saving starts: it stops immediately, no file is saved, the busy state clears, and a new grab can begin. If the job is left alone and the offscreen document crashes or the worker restarts, the job either reattaches/resumes correctly or is reported as interrupted without leaving XGif stuck.
+- An active job can be cancelled before saving starts: it stops immediately, no file is saved, the busy state clears, and a new grab can begin. If the job is left alone and the offscreen document crashes or the worker restarts, the job either reattaches/resumes correctly or is reported as interrupted without leaving PryGif stuck.
 - No extraction, media action, or injected UI on unsupported pages; no remote code/backends; permissions match the list above.
 - Automated unit/integration tests pass; the manual smoke checklist passes for the core cases (X GIF, regular video, presets, popup close, no-media/unsupported).
 

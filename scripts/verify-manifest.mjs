@@ -114,32 +114,32 @@ function checkContentScripts(manifest) {
     }
 
     const mainScript = entry.js[0];
-    if (mainScript.includes('xgif-hook')) {
+    if (mainScript.includes('prygif-hook')) {
       hookEntries += 1;
       check(
         entry.world === 'MAIN',
-        `${label} (xgif-hook) must have world "MAIN" (got ${describe(entry.world)})`,
+        `${label} (prygif-hook) must have world "MAIN" (got ${describe(entry.world)})`,
       );
-    } else if (mainScript.includes('xgif-relay')) {
+    } else if (mainScript.includes('prygif-relay')) {
       relayEntries += 1;
       check(
         entry.world === undefined || entry.world === 'ISOLATED',
-        `${label} (xgif-relay) must not run in the MAIN world (got ${describe(entry.world)})`,
+        `${label} (prygif-relay) must not run in the MAIN world (got ${describe(entry.world)})`,
       );
     } else {
       errors.push(
-        `${label}.js[0] must reference xgif-hook or xgif-relay (got ${describe(mainScript)})`,
+        `${label}.js[0] must reference prygif-hook or prygif-relay (got ${describe(mainScript)})`,
       );
     }
   });
 
   check(
     hookEntries === 1,
-    `content_scripts must contain exactly one xgif-hook entry (got ${hookEntries})`,
+    `content_scripts must contain exactly one prygif-hook entry (got ${hookEntries})`,
   );
   check(
     relayEntries === 1,
-    `content_scripts must contain exactly one xgif-relay entry (got ${relayEntries})`,
+    `content_scripts must contain exactly one prygif-relay entry (got ${relayEntries})`,
   );
 }
 
@@ -227,8 +227,8 @@ for (const file of listFiles(OUTPUT_DIR)) {
   if (!/\.(?:js|html)$/i.test(file)) continue;
   const contents = readFileSync(file, 'utf8');
   check(
-    !contents.includes('__XGIF_E2E__'),
-    `${path.relative(OUTPUT_DIR, file)} must not contain the __XGIF_E2E__ identifier in the production build`,
+    !contents.includes('__PRYGIF_E2E__'),
+    `${path.relative(OUTPUT_DIR, file)} must not contain the __PRYGIF_E2E__ identifier in the production build`,
   );
 }
 

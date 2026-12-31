@@ -13,7 +13,7 @@ import type {
   PresetId,
 } from '../types';
 
-export const STATE_STORAGE_KEY = 'xgif.state.v1';
+export const STATE_STORAGE_KEY = 'prygif.state.v1';
 // Keep only the latest terminal notification: a new job/result replaces the previous one.
 export const MAX_TERMINAL_JOBS = 1;
 

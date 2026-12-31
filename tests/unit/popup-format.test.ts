@@ -42,7 +42,7 @@ function jobAt(state: JobState, overrides: Partial<JobRecord> = {}): JobRecord {
     state,
     createdAt: 1000,
     updatedAt: 2000,
-    filename: 'xgif-2026-12-31_14-05-32.gif',
+    filename: 'prygif-2026-12-31_14-05-32.gif',
     ...overrides,
   };
 }

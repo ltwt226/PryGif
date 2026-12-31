@@ -10,7 +10,7 @@ import type { JobRecord, PersistedState } from '../../lib/types';
 import { EXTENSION_DIST, launchWithExtension } from './helpers';
 
 const FIXTURE_PATH = path.resolve('tests/fixtures/.cache/sample-360.mp4');
-const GIF_FILENAME_PATTERN = /^xgif-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.gif$/;
+const GIF_FILENAME_PATTERN = /^prygif-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.gif$/;
 const NON_TERMINAL_STATES: readonly JobRecord['state'][] = [
   'queued',
   'fetching',
@@ -101,7 +101,7 @@ async function openBridge(
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/bridge.html`);
   await page.waitForFunction(() => {
-    const bridge = (window as unknown as { xgifBridge?: { send?: unknown } }).xgifBridge;
+    const bridge = (window as unknown as { prygifBridge?: { send?: unknown } }).prygifBridge;
     return typeof bridge?.send === 'function';
   });
   return page;
@@ -109,16 +109,16 @@ async function openBridge(
 
 async function bridgeSend<T>(page: Page, message: unknown): Promise<T> {
   return (await page.evaluate(async (payload) => {
-    const bridge = (window as unknown as { xgifBridge: { send(message: unknown): Promise<unknown> } })
-      .xgifBridge;
+    const bridge = (window as unknown as { prygifBridge: { send(message: unknown): Promise<unknown> } })
+      .prygifBridge;
     return await bridge.send(payload);
   }, message)) as T;
 }
 
 async function getState(page: Page): Promise<PersistedState | undefined> {
   return (await page.evaluate(async () => {
-    const bridge = (window as unknown as { xgifBridge: { getState(): Promise<unknown> } })
-      .xgifBridge;
+    const bridge = (window as unknown as { prygifBridge: { getState(): Promise<unknown> } })
+      .prygifBridge;
     return await bridge.getState();
   })) as PersistedState | undefined;
 }
@@ -130,9 +130,9 @@ async function downloadsSearch(
   return (await page.evaluate(async (searchQuery) => {
     const bridge = (
       window as unknown as {
-        xgifBridge: { downloadsSearch(query: Record<string, unknown>): Promise<unknown> };
+        prygifBridge: { downloadsSearch(query: Record<string, unknown>): Promise<unknown> };
       }
-    ).xgifBridge;
+    ).prygifBridge;
     return await bridge.downloadsSearch(searchQuery);
   }, query)) as BridgeDownloadItem[];
 }
@@ -150,7 +150,7 @@ async function startSampleJob(
   statusId = '123456789',
 ): Promise<StartJobResponse> {
   return await bridgeSend<StartJobResponse>(page, {
-    type: 'XGIF_START_JOB',
+    type: 'PRYGIF_START_JOB',
     statusId,
     preset,
     media: {
@@ -224,7 +224,7 @@ test('saves a looping GIF, reports busy while active, and records the download',
       fpsCaps: { 'match-source': null, balanced: 12, compact: 15 },
     };
     const savedSettings = await bridgeSend<SimpleResponse>(page, {
-      type: 'XGIF_SET_SETTINGS',
+      type: 'PRYGIF_SET_SETTINGS',
       settings: customSettings,
     });
     expect(savedSettings).toEqual({ ok: true });
@@ -319,7 +319,7 @@ test('cancels an active job without saving and allows a new job to complete', as
     expect(['converting', 'optimizing']).toContain(active.state);
 
     const cancelledAt = Date.now();
-    const cancel = await bridgeSend<SimpleResponse>(page, { type: 'XGIF_CANCEL_JOB', jobId });
+    const cancel = await bridgeSend<SimpleResponse>(page, { type: 'PRYGIF_CANCEL_JOB', jobId });
     expect(cancel).toEqual({ ok: true });
 
     const cancelled = await waitForJobState(page, jobId, ['cancelled'], 10_000);
@@ -390,7 +390,7 @@ test('reports a specific download error and releases the offscreen document for 
       message: 'Could not download the video. Check your connection and try again.',
     };
     const started = await bridgeSend<StartJobResponse>(page, {
-      type: 'XGIF_START_JOB',
+      type: 'PRYGIF_START_JOB',
       statusId: '555555555',
       preset: 'compact',
       media: {
@@ -411,7 +411,7 @@ test('reports a specific download error and releases the offscreen document for 
 
     // Reconcile after the failure keeps the specific error instead of rewriting
     // it as interrupted.
-    const reconcile = await bridgeSend<SimpleResponse>(page, { type: 'XGIF_RECONCILE' });
+    const reconcile = await bridgeSend<SimpleResponse>(page, { type: 'PRYGIF_RECONCILE' });
     expect(reconcile).toEqual({ ok: true });
     const after = await getState(page);
     expect(after?.jobs.find((job) => job.id === started.job.id)).toMatchObject({
@@ -445,7 +445,7 @@ test('dismisses a completed job and reconciles cleanly afterwards', async () => 
     expect(typeof done.downloadId).toBe('number');
 
     const dismiss = await bridgeSend<SimpleResponse>(page, {
-      type: 'XGIF_DISMISS_JOB',
+      type: 'PRYGIF_DISMISS_JOB',
       jobId: done.id,
     });
     expect(dismiss).toEqual({ ok: true });
@@ -460,7 +460,7 @@ test('dismisses a completed job and reconciles cleanly afterwards', async () => 
     expect(downloads[0]!.state).toBe('complete');
     expect(existsSync(downloads[0]!.filename)).toBe(true);
 
-    const reconcile = await bridgeSend<SimpleResponse>(page, { type: 'XGIF_RECONCILE' });
+    const reconcile = await bridgeSend<SimpleResponse>(page, { type: 'PRYGIF_RECONCILE' });
     expect(reconcile).toEqual({ ok: true });
 
     const afterReconcile = await getState(page);
@@ -469,7 +469,7 @@ test('dismisses a completed job and reconciles cleanly afterwards', async () => 
     expect(['match-source', 'balanced', 'compact']).toContain(afterReconcile?.lastPreset);
 
     const again = await bridgeSend<SimpleResponse>(page, {
-      type: 'XGIF_DISMISS_JOB',
+      type: 'PRYGIF_DISMISS_JOB',
       jobId: done.id,
     });
     expect(again.ok).toBe(false);

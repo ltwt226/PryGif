@@ -37,21 +37,21 @@ export type StartJobResponse =
 export type SimpleResponse = { ok: true } | { ok: false; error: string };
 
 export type PopupToBackground =
-  | { type: 'XGIF_START_JOB'; statusId: string; preset: PresetId; media: MediaItem }
-  | { type: 'XGIF_SET_PRESET'; preset: PresetId }
-  | { type: 'XGIF_SET_SETTINGS'; settings: ConversionSettings }
-  | { type: 'XGIF_CANCEL_JOB'; jobId: string }
-  | { type: 'XGIF_DISMISS_JOB'; jobId: string }
-  | { type: 'XGIF_SHOW_IN_FOLDER'; jobId: string }
-  | { type: 'XGIF_RECONCILE' };
+  | { type: 'PRYGIF_START_JOB'; statusId: string; preset: PresetId; media: MediaItem }
+  | { type: 'PRYGIF_SET_PRESET'; preset: PresetId }
+  | { type: 'PRYGIF_SET_SETTINGS'; settings: ConversionSettings }
+  | { type: 'PRYGIF_CANCEL_JOB'; jobId: string }
+  | { type: 'PRYGIF_DISMISS_JOB'; jobId: string }
+  | { type: 'PRYGIF_SHOW_IN_FOLDER'; jobId: string }
+  | { type: 'PRYGIF_RECONCILE' };
 
 export type OffscreenToBackground =
-  | { type: 'XGIF_JOB_PROGRESS'; jobId: string; phase: OffscreenPhase }
-  | { type: 'XGIF_JOB_RESULT'; jobId: string; result: PipelineResult }
-  | { type: 'XGIF_JOB_ERROR'; jobId: string; error: JobError };
+  | { type: 'PRYGIF_JOB_PROGRESS'; jobId: string; phase: OffscreenPhase }
+  | { type: 'PRYGIF_JOB_RESULT'; jobId: string; result: PipelineResult }
+  | { type: 'PRYGIF_JOB_ERROR'; jobId: string; error: JobError };
 
 export type BackgroundToOffscreen =
-  | { type: 'XGIF_OFFSCREEN_RUN'; jobId: string; media: MediaItem; conversion: ConversionSnapshot }
-  | { type: 'XGIF_OFFSCREEN_STATUS' };
+  | { type: 'PRYGIF_OFFSCREEN_RUN'; jobId: string; media: MediaItem; conversion: ConversionSnapshot }
+  | { type: 'PRYGIF_OFFSCREEN_STATUS' };
 
 export type OffscreenRunResponse = { ok: true } | { ok: false; error: string };

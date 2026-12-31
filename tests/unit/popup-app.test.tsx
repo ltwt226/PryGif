@@ -48,7 +48,7 @@ import App from '../../entrypoints/popup/App';
 
 const STATUS_ID = '2137645386617749792';
 const PAGE_URL = `https://x.com/alice/status/${STATUS_ID}`;
-const FILENAME = 'xgif-2026-12-31_14-05-32.gif';
+const FILENAME = 'prygif-2026-12-31_14-05-32.gif';
 
 const VIDEO: MediaItem = {
   id: 'media-video',
@@ -159,9 +159,9 @@ beforeEach(() => {
     .mockResolvedValue([{ id: 42, url: PAGE_URL }]);
   fakeBrowser.tabs.sendMessage.mockReset().mockResolvedValue(found());
   fakeBrowser.runtime.sendMessage.mockReset().mockImplementation(async message => {
-    if (message.type === 'XGIF_SET_PRESET') return { ok: true };
-    if (message.type === 'XGIF_SET_SETTINGS') return { ok: true };
-    if (message.type === 'XGIF_RECONCILE') return { ok: true };
+    if (message.type === 'PRYGIF_SET_PRESET') return { ok: true };
+    if (message.type === 'PRYGIF_SET_SETTINGS') return { ok: true };
+    if (message.type === 'PRYGIF_RECONCILE') return { ok: true };
     return { ok: false, error: `Unexpected message: ${message.type}` };
   });
 });
@@ -222,8 +222,8 @@ describe('App settings', () => {
       lossy: 30,
       fpsCaps: { 'match-source': null, balanced: 12, compact: 12 },
     };
-    expect(sentMessages('XGIF_SET_SETTINGS')).toEqual([
-      { type: 'XGIF_SET_SETTINGS', settings: expected },
+    expect(sentMessages('PRYGIF_SET_SETTINGS')).toEqual([
+      { type: 'PRYGIF_SET_SETTINGS', settings: expected },
     ]);
 
     emitSettings(storedSettings(expected));
@@ -259,8 +259,8 @@ describe('App settings', () => {
     };
     mockStoredSettings(stored);
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_SET_SETTINGS') return { ok: false, error: 'The settings are invalid.' };
-      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      if (message.type === 'PRYGIF_SET_SETTINGS') return { ok: false, error: 'The settings are invalid.' };
+      if (message.type === 'PRYGIF_RECONCILE') return { ok: true };
       return { ok: false, error: `Unexpected message: ${message.type}` };
     });
     render(<App />);
@@ -282,8 +282,8 @@ describe('App settings', () => {
   it('rolls back and shows an error when the settings save message rejects', async () => {
     mockStoredSettings(CUSTOM_SETTINGS);
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_SET_SETTINGS') throw new Error('worker unavailable');
-      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      if (message.type === 'PRYGIF_SET_SETTINGS') throw new Error('worker unavailable');
+      if (message.type === 'PRYGIF_RECONCILE') return { ok: true };
       return { ok: false, error: `Unexpected message: ${message.type}` };
     });
     render(<App />);
@@ -307,11 +307,11 @@ describe('App settings', () => {
     const second = deferred<unknown>();
     let calls = 0;
     fakeBrowser.runtime.sendMessage.mockImplementation(message => {
-      if (message.type === 'XGIF_SET_SETTINGS') {
+      if (message.type === 'PRYGIF_SET_SETTINGS') {
         calls += 1;
         return calls === 1 ? first.promise : second.promise;
       }
-      if (message.type === 'XGIF_RECONCILE') return Promise.resolve({ ok: true });
+      if (message.type === 'PRYGIF_RECONCILE') return Promise.resolve({ ok: true });
       return Promise.resolve({ ok: false, error: `Unexpected message: ${message.type}` });
     });
     render(<App />);
@@ -333,7 +333,7 @@ describe('App settings', () => {
     expect(screen.getByRole('slider', { name: 'Lossy compression' })).toHaveValue('25');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(
-      sentMessages('XGIF_SET_SETTINGS').map(
+      sentMessages('PRYGIF_SET_SETTINGS').map(
         message => (message.settings as ConversionSettings).lossy,
       ),
     ).toEqual([22, 25]);
@@ -342,8 +342,8 @@ describe('App settings', () => {
   it('clears a settings error when opening Settings again', async () => {
     mockStoredSettings(CUSTOM_SETTINGS);
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_SET_SETTINGS') return { ok: false, error: 'nope' };
-      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      if (message.type === 'PRYGIF_SET_SETTINGS') return { ok: false, error: 'nope' };
+      if (message.type === 'PRYGIF_RECONCILE') return { ok: true };
       return { ok: false, error: `Unexpected message: ${message.type}` };
     });
     render(<App />);
@@ -412,7 +412,7 @@ describe('App extraction', () => {
     expect(screen.getByText('@alice')).toBeInTheDocument();
     expect(screen.getByText(`status ${STATUS_ID}`)).toBeInTheDocument();
     expect(fakeBrowser.tabs.sendMessage).toHaveBeenCalledWith(42, {
-      type: 'XGIF_EXTRACT',
+      type: 'PRYGIF_EXTRACT',
       statusId: STATUS_ID,
     });
 
@@ -532,9 +532,9 @@ describe('App extraction', () => {
     expect(grab).toBeEnabled();
 
     fireEvent.click(grab);
-    await waitFor(() => expect(sentMessages('XGIF_START_JOB')).toHaveLength(1));
-    expect(sentMessages('XGIF_START_JOB')[0]).toEqual({
-      type: 'XGIF_START_JOB',
+    await waitFor(() => expect(sentMessages('PRYGIF_START_JOB')).toHaveLength(1));
+    expect(sentMessages('PRYGIF_START_JOB')[0]).toEqual({
+      type: 'PRYGIF_START_JOB',
       statusId: STATUS_ID,
       preset: 'match-source',
       media: VIDEO,
@@ -572,8 +572,8 @@ describe('App presets', () => {
   it('updates the preset immediately, persists it, and ignores stale storage presets until confirmed', async () => {
     const setPreset = deferred<unknown>();
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_SET_PRESET') return setPreset.promise;
-      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      if (message.type === 'PRYGIF_SET_PRESET') return setPreset.promise;
+      if (message.type === 'PRYGIF_RECONCILE') return { ok: true };
       return { ok: false, error: `Unexpected message: ${message.type}` };
     });
     render(<App />);
@@ -585,7 +585,7 @@ describe('App presets', () => {
     fireEvent.click(balanced);
     expect(balanced).toBeChecked();
     expect(fakeBrowser.runtime.sendMessage).toHaveBeenCalledWith({
-      type: 'XGIF_SET_PRESET',
+      type: 'PRYGIF_SET_PRESET',
       preset: 'balanced',
     });
 
@@ -603,8 +603,8 @@ describe('App presets', () => {
 
   it('falls back to the persisted preset when persisting fails, without surfacing an error', async () => {
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_SET_PRESET') return { ok: false, error: 'Preset rejected.' };
-      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      if (message.type === 'PRYGIF_SET_PRESET') return { ok: false, error: 'Preset rejected.' };
+      if (message.type === 'PRYGIF_RECONCILE') return { ok: true };
       return { ok: false, error: `Unexpected message: ${message.type}` };
     });
     fakeBrowser.storage.local.get.mockResolvedValue({
@@ -625,8 +625,8 @@ describe('App presets', () => {
 
   it('reverts the preset when the background message rejects', async () => {
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_SET_PRESET') throw new Error('worker unavailable');
-      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      if (message.type === 'PRYGIF_SET_PRESET') throw new Error('worker unavailable');
+      if (message.type === 'PRYGIF_RECONCILE') return { ok: true };
       return { ok: false, error: `Unexpected message: ${message.type}` };
     });
     render(<App />);
@@ -646,13 +646,13 @@ describe('App grab and job actions', () => {
     const start = deferred<unknown>();
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
       switch (message.type) {
-        case 'XGIF_START_JOB':
+        case 'PRYGIF_START_JOB':
           return start.promise;
-        case 'XGIF_RECONCILE':
-        case 'XGIF_CANCEL_JOB':
-        case 'XGIF_SHOW_IN_FOLDER':
+        case 'PRYGIF_RECONCILE':
+        case 'PRYGIF_CANCEL_JOB':
+        case 'PRYGIF_SHOW_IN_FOLDER':
           return { ok: true };
-        case 'XGIF_DISMISS_JOB':
+        case 'PRYGIF_DISMISS_JOB':
           return { ok: false, error: 'The job could not be found.' };
         default:
           return { ok: true };
@@ -669,8 +669,8 @@ describe('App grab and job actions', () => {
     fireEvent.click(grab);
     fireEvent.click(grab);
     expect(grab).toBeDisabled();
-    expect(sentMessages('XGIF_START_JOB')).toEqual([
-      { type: 'XGIF_START_JOB', statusId: STATUS_ID, preset: 'match-source', media: GIF },
+    expect(sentMessages('PRYGIF_START_JOB')).toEqual([
+      { type: 'PRYGIF_START_JOB', statusId: STATUS_ID, preset: 'match-source', media: GIF },
     ]);
 
     await act(async () => {
@@ -685,8 +685,8 @@ describe('App grab and job actions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(sentMessages('XGIF_CANCEL_JOB')).toEqual([
-      { type: 'XGIF_CANCEL_JOB', jobId: 'job-1' },
+    expect(sentMessages('PRYGIF_CANCEL_JOB')).toEqual([
+      { type: 'PRYGIF_CANCEL_JOB', jobId: 'job-1' },
     ]);
     await act(async () => {});
 
@@ -697,7 +697,7 @@ describe('App grab and job actions', () => {
 
     const doneJob = makeJob('done', {
       downloadId: 9,
-      savedName: 'C:\\Users\\me\\Downloads\\xgif-2026-12-31_14-05-32.gif',
+      savedName: 'C:\\Users\\me\\Downloads\\prygif-2026-12-31_14-05-32.gif',
       result: { bytes: 574_667 },
     });
     emitState(stateWith([doneJob]));
@@ -707,8 +707,8 @@ describe('App grab and job actions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show in folder' }));
     await waitFor(() =>
-      expect(sentMessages('XGIF_SHOW_IN_FOLDER')).toEqual([
-        { type: 'XGIF_SHOW_IN_FOLDER', jobId: 'job-1' },
+      expect(sentMessages('PRYGIF_SHOW_IN_FOLDER')).toEqual([
+        { type: 'PRYGIF_SHOW_IN_FOLDER', jobId: 'job-1' },
       ]),
     );
 
@@ -716,19 +716,19 @@ describe('App grab and job actions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The job could not be found.');
 
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_DISMISS_JOB') return { ok: true };
+      if (message.type === 'PRYGIF_DISMISS_JOB') return { ok: true };
       return { ok: true, message };
     });
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() =>
       expect(screen.queryByText('The job could not be found.')).not.toBeInTheDocument(),
     );
-    expect(sentMessages('XGIF_DISMISS_JOB')).toHaveLength(2);
+    expect(sentMessages('PRYGIF_DISMISS_JOB')).toHaveLength(2);
   });
 
   it('shows the background error when a grab is refused and re-enables Grab', async () => {
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_START_JOB') {
+      if (message.type === 'PRYGIF_START_JOB') {
         return { ok: false, code: 'failed', error: 'The selected media has no video variants.' };
       }
       return { ok: true };
@@ -742,7 +742,7 @@ describe('App grab and job actions', () => {
       'The selected media has no video variants.',
     );
     expect(grab).toBeEnabled();
-    expect(sentMessages('XGIF_START_JOB')).toHaveLength(1);
+    expect(sentMessages('PRYGIF_START_JOB')).toHaveLength(1);
   });
 
   it('shows a plain fallback and the error detail when starting the job throws', async () => {
@@ -763,7 +763,7 @@ describe('App grab and job actions', () => {
   it('clears the previous action error when a new grab starts', async () => {
     let startCalls = 0;
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_START_JOB') {
+      if (message.type === 'PRYGIF_START_JOB') {
         startCalls += 1;
         return startCalls === 1
           ? { ok: false, code: 'failed', error: 'Could not start the conversion.' }
@@ -779,7 +779,7 @@ describe('App grab and job actions', () => {
 
     const retry = deferred<unknown>();
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_START_JOB') return retry.promise;
+      if (message.type === 'PRYGIF_START_JOB') return retry.promise;
       return { ok: true };
     });
     fireEvent.click(grab);
@@ -796,7 +796,7 @@ describe('App grab and job actions', () => {
       [STATE_STORAGE_KEY]: stateWith([makeJob('converting')]),
     });
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_CANCEL_JOB') {
+      if (message.type === 'PRYGIF_CANCEL_JOB') {
         return { ok: false, error: 'The GIF is already being saved.' };
       }
       return { ok: true };
@@ -810,7 +810,7 @@ describe('App grab and job actions', () => {
     );
 
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
-      if (message.type === 'XGIF_CANCEL_JOB') return { ok: true };
+      if (message.type === 'PRYGIF_CANCEL_JOB') return { ok: true };
       return { ok: true };
     });
     fireEvent.click(cancel);
@@ -868,8 +868,8 @@ describe('App reconcile nudges', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    const nudges = () => sentMessages('XGIF_RECONCILE');
-    expect(nudges()).toEqual([{ type: 'XGIF_RECONCILE' }]);
+    const nudges = () => sentMessages('PRYGIF_RECONCILE');
+    expect(nudges()).toEqual([{ type: 'PRYGIF_RECONCILE' }]);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
@@ -900,17 +900,17 @@ describe('App reconcile nudges', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(1);
+    expect(sentMessages('PRYGIF_RECONCILE')).toHaveLength(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(2);
+    expect(sentMessages('PRYGIF_RECONCILE')).toHaveLength(2);
 
     emitState(stateWith([makeJob('done', { downloadId: 1, result: { bytes: 10 } })]));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(9000);
     });
-    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(2);
+    expect(sentMessages('PRYGIF_RECONCILE')).toHaveLength(2);
   });
 
   it('does not nudge without an active job and ignores nudge rejections', async () => {
@@ -922,7 +922,7 @@ describe('App reconcile nudges', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(9000);
     });
-    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(0);
+    expect(sentMessages('PRYGIF_RECONCILE')).toHaveLength(0);
     cleanup();
 
     fakeBrowser.storage.local.get.mockResolvedValue({
@@ -933,10 +933,10 @@ describe('App reconcile nudges', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(1);
+    expect(sentMessages('PRYGIF_RECONCILE')).toHaveLength(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6000);
     });
-    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(3);
+    expect(sentMessages('PRYGIF_RECONCILE')).toHaveLength(3);
   });
 });

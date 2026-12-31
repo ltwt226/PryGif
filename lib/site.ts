@@ -58,7 +58,7 @@ export function isAllowedSourceUrlWithMode(raw: string, allowLocalE2E: boolean):
 }
 
 export function isAllowedSourceUrl(raw: string): boolean {
-  return isAllowedSourceUrlWithMode(raw, typeof __XGIF_E2E__ !== 'undefined' && __XGIF_E2E__);
+  return isAllowedSourceUrlWithMode(raw, typeof __PRYGIF_E2E__ !== 'undefined' && __PRYGIF_E2E__);
 }
 
 export function isAllowedThumbnailUrl(raw: string): boolean {

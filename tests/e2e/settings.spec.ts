@@ -3,9 +3,9 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { launchWithExtension } from './helpers';
 
-const PALETTE_STORAGE_KEY = 'xgif.palette.v1';
-const THEME_STORAGE_KEY = 'xgif.theme.v1';
-const SETTINGS_STORAGE_KEY = 'xgif.settings.v1';
+const PALETTE_STORAGE_KEY = 'prygif.palette.v1';
+const THEME_STORAGE_KEY = 'prygif.theme.v1';
+const SETTINGS_STORAGE_KEY = 'prygif.settings.v1';
 
 const OLED_DARK_BG = 'rgb(0, 0, 0)';
 const NEUTRAL_DARK_BG = 'rgb(11, 11, 12)';
@@ -44,7 +44,7 @@ async function expectPopupToFit(page: Page): Promise<void> {
     await page.evaluate(() => ({
       documentWidth: document.documentElement.scrollWidth,
       documentHeight: document.documentElement.scrollHeight,
-      popupWidth: document.querySelector('.xgif-popup')?.getBoundingClientRect().width ?? 0,
+      popupWidth: document.querySelector('.prygif-popup')?.getBoundingClientRect().width ?? 0,
     })),
   ).toEqual({ documentWidth: 380, documentHeight: 600, popupWidth: 380 });
 }
@@ -61,8 +61,8 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect(gear).toBeVisible();
     await expect(gear).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
-    expect(await rootAttribute(page, 'data-xgif-theme')).toBeNull();
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('aubergine-neutral');
+    expect(await rootAttribute(page, 'data-prygif-theme')).toBeNull();
 
     await gear.click();
     await expect(page.getByRole('heading', { level: 2, name: 'Settings' })).toBeVisible();
@@ -70,9 +70,9 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
 
     // Back stays anchored left; the Settings title is anchored to the content's right edge.
     const settingsTopLayout = await page.evaluate(() => {
-      const header = document.querySelector('.xgif-header')?.getBoundingClientRect();
-      const back = document.querySelector('.xgif-back-button')?.getBoundingClientRect();
-      const title = document.querySelector('.xgif-settings-title')?.getBoundingClientRect();
+      const header = document.querySelector('.prygif-header')?.getBoundingClientRect();
+      const back = document.querySelector('.prygif-back-button')?.getBoundingClientRect();
+      const title = document.querySelector('.prygif-settings-title')?.getBoundingClientRect();
       return {
         headerLeft: header?.left ?? 0,
         headerRight: header?.right ?? 0,
@@ -110,15 +110,15 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await oledRadio.check();
     await expect(oledRadio).toBeChecked();
     await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('oled');
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('oled');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('oled');
     await expect.poll(() => background(page)).toBe(OLED_DARK_BG);
     expect(
       await page.evaluate(() =>
         Object.fromEntries(
-          Array.from(document.querySelectorAll('.xgif-palette-option'), option => {
-            const name = option.querySelector('.xgif-palette-name')?.textContent ?? '';
-            const backgroundSwatch = option.querySelector('.xgif-swatch-bg');
-            const accentSwatch = option.querySelector('.xgif-swatch-accent');
+          Array.from(document.querySelectorAll('.prygif-palette-option'), option => {
+            const name = option.querySelector('.prygif-palette-name')?.textContent ?? '';
+            const backgroundSwatch = option.querySelector('.prygif-swatch-bg');
+            const accentSwatch = option.querySelector('.prygif-swatch-accent');
             return [
               name,
               {
@@ -147,7 +147,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect(neutralRadio).toBeChecked();
     await expect(legacyRadio).not.toBeChecked();
     await expect(page.getByText(OLED_LIGHT_NOTE)).toBeVisible();
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('oled');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('oled');
     expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBe('oled');
     await expect.poll(() => background(page)).toBe(NEUTRAL_LIGHT_BG);
     await expectPopupToFit(page);
@@ -164,8 +164,8 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     // Reload with OLED stored + Dark pinned; boot applies both.
     await page.reload();
     await expect.poll(() => background(page)).toBe(OLED_DARK_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('oled');
-    expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('oled');
+    expect(await rootAttribute(page, 'data-prygif-theme')).toBe('dark');
     await gear.click();
     await expect(themeGroup.getByRole('radio')).toHaveCount(3);
     await expect(oledRadio).toBeChecked();
@@ -174,7 +174,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await legacyRadio.check();
     await expect(legacyRadio).toBeChecked();
     await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('legacy-slate');
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('legacy-slate');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('legacy-slate');
     await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
 
     await appearance.locator('label[title="Light"]').click();
@@ -192,7 +192,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await neutralRadio.check();
     await expect(neutralRadio).toBeChecked();
     await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('aubergine-neutral');
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
 
     // Lossy slider: Home => 15, then seven ArrowRight steps => 22.
@@ -202,7 +202,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
       await page.keyboard.press('ArrowRight');
     }
     await expect(slider).toHaveValue('22');
-    await expect(page.locator('.xgif-setting-value')).toHaveText('22');
+    await expect(page.locator('.prygif-setting-value')).toHaveText('22');
 
     await matchFps.selectOption('30');
     await balancedFps.selectOption('12');
@@ -222,8 +222,8 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await page.reload();
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
     await expect.poll(() => storedSettings(page)).toEqual(expectedCustom);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
-    expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('aubergine-neutral');
+    expect(await rootAttribute(page, 'data-prygif-theme')).toBe('dark');
     expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
 
     await gear.click();
@@ -251,8 +251,8 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect(compactFps).toHaveValue('12');
     await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
-    expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('aubergine-neutral');
+    expect(await rootAttribute(page, 'data-prygif-theme')).toBe('dark');
     await expect.poll(() => popupStorage(page, THEME_STORAGE_KEY)).toBe('dark');
     await expect.poll(() => storedSettings(page)).toEqual({
       version: 1,
@@ -267,8 +267,8 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
 
     await page.reload();
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
-    expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('aubergine-neutral');
+    expect(await rootAttribute(page, 'data-prygif-theme')).toBe('dark');
     expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
     await expect.poll(() => storedSettings(page)).toEqual({
       version: 1,

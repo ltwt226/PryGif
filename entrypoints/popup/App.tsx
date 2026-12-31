@@ -93,7 +93,7 @@ function responseError(response: unknown, fallback: string): string | null {
 function sendReconcileNudge(): void {
   try {
     void Promise.resolve(
-      browser.runtime.sendMessage({ type: 'XGIF_RECONCILE' } satisfies PopupToBackground),
+      browser.runtime.sendMessage({ type: 'PRYGIF_RECONCILE' } satisfies PopupToBackground),
     ).catch(() => {});
   } catch {
     // The popup is closing or the worker is unavailable; the next nudge or open retries.
@@ -279,7 +279,7 @@ export default function App() {
       let ok = false;
       try {
         const response: unknown = await browser.runtime.sendMessage({
-          type: 'XGIF_SET_PRESET',
+          type: 'PRYGIF_SET_PRESET',
           preset: nextPreset,
         } satisfies PopupToBackground);
         ok = isRecord(response) && response.ok === true;
@@ -312,7 +312,7 @@ export default function App() {
       let ok = false;
       try {
         const response: unknown = await browser.runtime.sendMessage({
-          type: 'XGIF_SET_SETTINGS',
+          type: 'PRYGIF_SET_SETTINGS',
           settings: next,
         } satisfies PopupToBackground);
         ok = isRecord(response) && response.ok === true;
@@ -349,7 +349,7 @@ export default function App() {
       let error: string | null = null;
       try {
         const response: unknown = await browser.runtime.sendMessage({
-          type: 'XGIF_START_JOB',
+          type: 'PRYGIF_START_JOB',
           statusId,
           preset,
           media,
@@ -390,13 +390,13 @@ export default function App() {
     onChangeSettings: handleChangeSettings,
     onGrab: handleGrab,
     onCancel: jobId =>
-      sendJobAction(`cancel:${jobId}`, { type: 'XGIF_CANCEL_JOB', jobId }, ACTION_FAILURE_MESSAGE),
+      sendJobAction(`cancel:${jobId}`, { type: 'PRYGIF_CANCEL_JOB', jobId }, ACTION_FAILURE_MESSAGE),
     onDismiss: jobId =>
-      sendJobAction(`dismiss:${jobId}`, { type: 'XGIF_DISMISS_JOB', jobId }, ACTION_FAILURE_MESSAGE),
+      sendJobAction(`dismiss:${jobId}`, { type: 'PRYGIF_DISMISS_JOB', jobId }, ACTION_FAILURE_MESSAGE),
     onShowInFolder: jobId =>
       sendJobAction(
         `show:${jobId}`,
-        { type: 'XGIF_SHOW_IN_FOLDER', jobId },
+        { type: 'PRYGIF_SHOW_IN_FOLDER', jobId },
         ACTION_FAILURE_MESSAGE,
       ),
   };

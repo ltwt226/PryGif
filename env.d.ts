@@ -1,2 +1,2 @@
 /// <reference types="wxt" />
-declare const __XGIF_E2E__: boolean;
+declare const __PRYGIF_E2E__: boolean;

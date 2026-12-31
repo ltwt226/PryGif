@@ -9,7 +9,7 @@ import {
 type UnknownRecord = Record<string, unknown>;
 type HookWindow = Window & { [key: symbol]: unknown };
 
-const INSTALLED_FLAG = Symbol.for('xgif.pageHook.installed');
+const INSTALLED_FLAG = Symbol.for('prygif.pageHook.installed');
 const OBSERVED_URL_PATTERN = /\/graphql\/|\/i\/api\/|\/2\/timeline/;
 const INLINE_JSON_MAX_LENGTH = 3_000_000;
 const INLINE_STATE_KEYS = ['__INITIAL_STATE__', '__NEXT_DATA__'] as const;

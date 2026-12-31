@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from '../../lib/settings';
 import type { ConversionSettings, JobRecord, JobState, MediaItem, PersistedState } from '../../lib/types';
 
 const FIXED_NOW = new Date(2026, 11, 31, 14, 5, 32).getTime();
-const FIXED_FILENAME = 'xgif-2026-12-31_14-05-32.gif';
+const FIXED_FILENAME = 'prygif-2026-12-31_14-05-32.gif';
 
 const MEDIA: MediaItem = {
   id: 'media-1',
@@ -31,7 +31,7 @@ const MEDIA: MediaItem = {
 };
 
 const RESULT: PipelineResult = {
-  blobUrl: 'blob:chrome-extension://xgif/result-1',
+  blobUrl: 'blob:chrome-extension://prygif/result-1',
   bytes: 574_667,
   rawGifBytes: 900_000,
   outputWidth: 480,
@@ -112,7 +112,7 @@ function createHarness(initial: PersistedState = createDefaultState()) {
     runOffscreen: vi.fn(async (_job: JobRecord): Promise<OffscreenRunResponse> => ({ ok: true })),
     startDownload: vi.fn(async (_blobUrl: string, _filename: string): Promise<number> => 77),
     waitForDownload: vi.fn(
-      async (_downloadId: number): Promise<{ savedName?: string }> => ({ savedName: 'xgif-x.gif' }),
+      async (_downloadId: number): Promise<{ savedName?: string }> => ({ savedName: 'prygif-x.gif' }),
     ),
     showDownload: vi.fn(async (_downloadId: number) => {}),
     setBadge: vi.fn(async (_state: BadgeState) => {}),
@@ -214,7 +214,7 @@ describe('reconcile: live and result-ready offscreen jobs', () => {
       id: 'job-1',
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
       result: RESULT_METADATA,
       startedAt: 1_500,
       finishedAt: FIXED_NOW,
@@ -247,7 +247,7 @@ describe('reconcile: live and result-ready offscreen jobs', () => {
       id: 'job-1',
       state: 'done',
       downloadId: 55,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
       finishedAt: FIXED_NOW,
     });
     expect(h.lastBadge()).toBe('done');
@@ -366,7 +366,7 @@ describe('reconcile: saving recovery', () => {
       id: 'job-1',
       state: 'done',
       downloadId: 55,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
       result: RESULT_METADATA,
       startedAt: 1_500,
       finishedAt: FIXED_NOW,
@@ -502,7 +502,7 @@ describe('reconcile: orphan recovery and cleanup', () => {
   });
 
   it('leaves terminal jobs untouched and computes the badge from the newest job', async () => {
-    const done = jobAt('done', { id: 'done-1', downloadId: 42, savedName: 'xgif-x.gif' });
+    const done = jobAt('done', { id: 'done-1', downloadId: 42, savedName: 'prygif-x.gif' });
     const error = jobAt('error', {
       id: 'error-1',
       error: { code: 'conversion-failed', message: 'boom' },
@@ -808,7 +808,7 @@ describe('reconcile: saving race protection', () => {
       id: 'job-1',
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
     });
     expect(h.stored.jobs[0]).not.toHaveProperty('error');
     expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
@@ -988,7 +988,7 @@ describe('cancelJob', () => {
       jobAt(state, {
         id: `job-${state}`,
         finishedAt: 2_000 + index,
-        ...(state === 'done' ? { downloadId: 9, savedName: 'xgif-x.gif' } : {}),
+        ...(state === 'done' ? { downloadId: 9, savedName: 'prygif-x.gif' } : {}),
         ...(state === 'error'
           ? { error: { code: 'conversion-failed', message: 'boom' } }
           : {}),
@@ -1184,13 +1184,13 @@ describe('cancelJob', () => {
     expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
     expect(h.stored.jobs[0]).toMatchObject({ state: 'saving', downloadId: 77 });
 
-    wait.resolve({ savedName: 'xgif-x.gif' });
+    wait.resolve({ savedName: 'prygif-x.gif' });
     await resultPromise;
 
     expect(h.stored.jobs[0]).toMatchObject({
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
     });
     expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
   });
@@ -1212,13 +1212,13 @@ describe('reconcile: in-flight handler protection', () => {
     expect(h.lastBadge()).toBe('busy');
     expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
 
-    wait.resolve({ savedName: 'xgif-x.gif' });
+    wait.resolve({ savedName: 'prygif-x.gif' });
     await resultPromise;
 
     expect(h.stored.jobs[0]).toMatchObject({
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
     });
     expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
   });
@@ -1244,13 +1244,13 @@ describe('reconcile: in-flight handler protection', () => {
     expect(h.lastBadge()).toBe('busy');
     expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
 
-    wait.resolve({ savedName: 'xgif-x.gif' });
+    wait.resolve({ savedName: 'prygif-x.gif' });
     await resultPromise;
 
     expect(h.stored.jobs[0]).toMatchObject({
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
     });
     expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
     expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
@@ -1349,13 +1349,13 @@ describe('reconcile: stale offscreen cleanup', () => {
     expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
     expect(h.lastBadge()).toBe('busy');
 
-    wait.resolve({ savedName: 'xgif-x.gif' });
+    wait.resolve({ savedName: 'prygif-x.gif' });
     await resultPromise;
 
     expect(h.stored.jobs[0]).toMatchObject({
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
     });
     expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
     expect(h.badgeCalls()).toEqual(['busy', 'done']);
@@ -1439,7 +1439,7 @@ describe('start and cancel interleaving', () => {
       id: 'job-1',
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
     });
     expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
     expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
@@ -1577,7 +1577,7 @@ describe('showInFolder', () => {
     const done = jobAt('done', {
       id: 'done-1',
       downloadId: 55,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
     });
     const h = createHarness(stateWith([done]));
 
@@ -1612,7 +1612,7 @@ describe('showInFolder', () => {
   });
 
   it('returns a plain error when showDownload rejects', async () => {
-    const done = jobAt('done', { id: 'done-1', downloadId: 55, savedName: 'xgif-x.gif' });
+    const done = jobAt('done', { id: 'done-1', downloadId: 55, savedName: 'prygif-x.gif' });
     const h = createHarness(stateWith([done]));
     h.mocks.showDownload.mockRejectedValueOnce(new Error('download no longer exists'));
 

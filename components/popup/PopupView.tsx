@@ -48,16 +48,16 @@ export function PopupView({ view, actions }: PopupViewProps) {
 
   let content: ReactNode;
   if (!page.supported) {
-    content = <p className="xgif-message">{UNSUPPORTED_MESSAGE}</p>;
+    content = <p className="prygif-message">{UNSUPPORTED_MESSAGE}</p>;
   } else if (extraction.phase === 'loading') {
     content = (
-      <p className="xgif-message" role="status">
+      <p className="prygif-message" role="status">
         {LOADING_MESSAGE}
       </p>
     );
   } else if (extraction.phase === 'error') {
     content = (
-      <p className="xgif-message xgif-message-error" role="alert">
+      <p className="prygif-message prygif-message-error" role="alert">
         {extraction.message}
       </p>
     );
@@ -65,16 +65,16 @@ export function PopupView({ view, actions }: PopupViewProps) {
     const { response } = extraction;
     if (!response.ok) {
       content = (
-        <p className="xgif-message xgif-message-error" role="alert">
+        <p className="prygif-message prygif-message-error" role="alert">
           {response.error}
         </p>
       );
     } else if (response.status === 'no-media' || (response.status === 'found' && response.media.length === 0)) {
-      content = <p className="xgif-message">{NO_MEDIA_MESSAGE}</p>;
+      content = <p className="prygif-message">{NO_MEDIA_MESSAGE}</p>;
     } else if (response.status === 'not-found') {
-      content = <p className="xgif-message">{NOT_FOUND_MESSAGE}</p>;
+      content = <p className="prygif-message">{NOT_FOUND_MESSAGE}</p>;
     } else if (response.status === 'hook-missing') {
-      content = <p className="xgif-message">{HOOK_MISSING_MESSAGE}</p>;
+      content = <p className="prygif-message">{HOOK_MISSING_MESSAGE}</p>;
     } else {
       const describedBy =
         [showLongWarning && selectedDuration !== null ? warningId : null, busy ? busyId : null]
@@ -93,15 +93,15 @@ export function PopupView({ view, actions }: PopupViewProps) {
             onSelect={actions.onSelectPreset}
           />
           {showLongWarning && selectedDuration !== null ? (
-            <p id={warningId} className="xgif-warning" role="note">
+            <p id={warningId} className="prygif-warning" role="note">
               This clip is {selectedDuration} long. The GIF will be very large, and conversion may be slow or
               fail.
             </p>
           ) : null}
-          <div className="xgif-grab">
+          <div className="prygif-grab">
             <button
               type="button"
-              className="xgif-button xgif-button-primary xgif-grab-button"
+              className="prygif-button prygif-button-primary prygif-grab-button"
               onClick={actions.onGrab}
               disabled={grabDisabled}
               aria-describedby={describedBy}
@@ -109,7 +109,7 @@ export function PopupView({ view, actions }: PopupViewProps) {
               {showLongWarning ? 'Grab anyway' : 'Grab as GIF'}
             </button>
             {busy ? (
-              <p id={busyId} className="xgif-busy-note">
+              <p id={busyId} className="prygif-busy-note">
                 {BUSY_MESSAGE}
               </p>
             ) : null}
@@ -120,27 +120,27 @@ export function PopupView({ view, actions }: PopupViewProps) {
   }
 
   return (
-    <div className="xgif-popup">
-      <header className="xgif-header">
-        <div className="xgif-heading">
-          <div className="xgif-title-row">
-            <h1 className="xgif-title">PryGif</h1>
-            {version ? <span className="xgif-version">v{version}</span> : null}
+    <div className="prygif-popup">
+      <header className="prygif-header">
+        <div className="prygif-heading">
+          <div className="prygif-title-row">
+            <h1 className="prygif-title">PryGif</h1>
+            {version ? <span className="prygif-version">v{version}</span> : null}
           </div>
-          <span className="xgif-badge">local only</span>
+          <span className="prygif-badge">local only</span>
         </div>
-        <div className="xgif-header-actions">
+        <div className="prygif-header-actions">
           <ThemeToggle />
           <button
             type="button"
-            className={`xgif-settings-button${view.settingsOpen ? ' is-open' : ''}`}
+            className={`prygif-settings-button${view.settingsOpen ? ' is-open' : ''}`}
             aria-label="Settings"
             title="Settings"
             aria-pressed={view.settingsOpen}
             onClick={view.settingsOpen ? actions.onCloseSettings : actions.onOpenSettings}
           >
             <svg
-              className="xgif-settings-icon"
+              className="prygif-settings-icon"
               viewBox="0 0 24 24"
               width="16"
               height="16"
@@ -159,12 +159,12 @@ export function PopupView({ view, actions }: PopupViewProps) {
         </div>
       </header>
       {page.supported && !view.settingsOpen ? (
-        <p className="xgif-post">
-          <span className="xgif-handle">@{page.handle}</span>
-          <span className="xgif-status">status {page.statusId}</span>
+        <p className="prygif-post">
+          <span className="prygif-handle">@{page.handle}</span>
+          <span className="prygif-status">status {page.statusId}</span>
         </p>
       ) : null}
-      <main className="xgif-main">
+      <main className="prygif-main">
         {view.settingsOpen ? (
           <SettingsView
             settings={view.settings}
@@ -176,7 +176,7 @@ export function PopupView({ view, actions }: PopupViewProps) {
           <>
             {content}
             {view.actionError ? (
-              <p className="xgif-action-error" role="alert">
+              <p className="prygif-action-error" role="alert">
                 {view.actionError}
               </p>
             ) : null}

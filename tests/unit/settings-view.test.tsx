@@ -134,13 +134,13 @@ describe('SettingsView theme palette in dark mode', () => {
     expect(within(group).getByRole('radio', { name: 'OLED' })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
 
-    const previews = Array.from(container.querySelectorAll<HTMLElement>('.xgif-palette-swatches'));
-    expect(previews.map(preview => preview.getAttribute('data-xgif-palette'))).toEqual([
+    const previews = Array.from(container.querySelectorAll<HTMLElement>('.prygif-palette-swatches'));
+    expect(previews.map(preview => preview.getAttribute('data-prygif-palette'))).toEqual([
       ...THEME_PALETTES,
     ]);
     for (const preview of previews) {
       expect(preview).toHaveAttribute('aria-hidden', 'true');
-      expect(preview.querySelectorAll('.xgif-swatch')).toHaveLength(4);
+      expect(preview.querySelectorAll('.prygif-swatch')).toHaveLength(4);
     }
     expect(screen.getByText('Light/dark mode stays in the header.')).toBeInTheDocument();
     expect(screen.queryByText(OLED_LIGHT_NOTE)).not.toBeInTheDocument();
@@ -228,8 +228,8 @@ describe('SettingsView theme palette in light mode and Browser mode', () => {
     expect(within(group).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
     expect(within(group).queryByRole('radio', { name: 'OLED' })).not.toBeInTheDocument();
     expect(
-      Array.from(container.querySelectorAll<HTMLElement>('.xgif-palette-swatches')).map(preview =>
-        preview.getAttribute('data-xgif-palette'),
+      Array.from(container.querySelectorAll<HTMLElement>('.prygif-palette-swatches')).map(preview =>
+        preview.getAttribute('data-prygif-palette'),
       ),
     ).toEqual(['aubergine-neutral', 'legacy-slate']);
     expect(screen.getByText('Light/dark mode stays in the header.')).toBeInTheDocument();

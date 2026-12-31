@@ -5,9 +5,9 @@ export const EXTRACT_WAIT_MS = 5000;
 /** How long the relay waits for the MAIN-world hook to answer a ping. */
 export const HOOK_PING_TIMEOUT_MS = 500;
 /** window.postMessage channel shared only by the page hook and the relay. */
-export const HOOK_CHANNEL = 'xgif-page-hook';
+export const HOOK_CHANNEL = 'prygif-page-hook';
 /** Runtime message type the popup sends to the relay content script. */
-export const EXTRACT_MESSAGE_TYPE = 'XGIF_EXTRACT';
+export const EXTRACT_MESSAGE_TYPE = 'PRYGIF_EXTRACT';
 
 export type ExtractStatus = 'found' | 'no-media' | 'not-found' | 'hook-missing';
 

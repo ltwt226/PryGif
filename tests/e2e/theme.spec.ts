@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { launchWithExtension } from './helpers';
 
-const THEME_STORAGE_KEY = 'xgif.theme.v1';
+const THEME_STORAGE_KEY = 'prygif.theme.v1';
 const LIGHT_BG = 'rgb(246, 243, 250)';
 const DARK_BG = 'rgb(11, 11, 12)';
 
@@ -58,7 +58,7 @@ test('popup appearance follows Brave, remembers overrides, and fits the header',
           ? { left: box.left, right: box.right, width: box.width, height: box.height }
           : null;
       };
-      const options = Array.from(document.querySelectorAll('.xgif-theme-option'), element => {
+      const options = Array.from(document.querySelectorAll('.prygif-theme-option'), element => {
         const box = element.getBoundingClientRect();
         return {
           text: element.textContent?.trim() ?? '',
@@ -72,17 +72,17 @@ test('popup appearance follows Brave, remembers overrides, and fits the header',
         optionCount: options.length,
         furthestOptionRight: Math.max(
           ...Array.from(
-            document.querySelectorAll('.xgif-theme-option, .xgif-settings-button'),
+            document.querySelectorAll('.prygif-theme-option, .prygif-settings-button'),
             element => element.getBoundingClientRect().right,
           ),
         ),
         options,
-        header: rect('.xgif-header'),
-        heading: rect('.xgif-heading'),
-        titleRow: rect('.xgif-title-row'),
-        badge: rect('.xgif-badge'),
-        theme: rect('.xgif-theme'),
-        gear: rect('.xgif-settings-button'),
+        header: rect('.prygif-header'),
+        heading: rect('.prygif-heading'),
+        titleRow: rect('.prygif-title-row'),
+        badge: rect('.prygif-badge'),
+        theme: rect('.prygif-theme'),
+        gear: rect('.prygif-settings-button'),
       };
     });
     expect(layout.optionCount).toBe(3);

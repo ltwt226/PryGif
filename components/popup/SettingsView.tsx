@@ -97,11 +97,11 @@ export function SettingsView({
   };
 
   return (
-    <section className="xgif-settings" aria-labelledby={titleId}>
-      <div className="xgif-settings-top">
-        <button type="button" className="xgif-back-button" onClick={onBack}>
+    <section className="prygif-settings" aria-labelledby={titleId}>
+      <div className="prygif-settings-top">
+        <button type="button" className="prygif-back-button" onClick={onBack}>
           <svg
-            className="xgif-back-icon"
+            className="prygif-back-icon"
             viewBox="0 0 24 24"
             width="14"
             height="14"
@@ -118,26 +118,26 @@ export function SettingsView({
           </svg>
           Back
         </button>
-        <h2 id={titleId} className="xgif-settings-title">
+        <h2 id={titleId} className="prygif-settings-title">
           Settings
         </h2>
       </div>
 
       {error ? (
-        <p className="xgif-settings-error" role="alert">
+        <p className="prygif-settings-error" role="alert">
           {error}
         </p>
       ) : null}
 
-      <section className="xgif-settings-section" aria-labelledby={themeLabelId}>
-        <h3 id={themeLabelId} className="xgif-section-label">
+      <section className="prygif-settings-section" aria-labelledby={themeLabelId}>
+        <h3 id={themeLabelId} className="prygif-section-label">
           Theme
         </h3>
-        <div className="xgif-palette-options" role="radiogroup" aria-labelledby={themeLabelId}>
+        <div className="prygif-palette-options" role="radiogroup" aria-labelledby={themeLabelId}>
           {availablePalettes.map(id => {
             const selected = selectedPalette === id;
             return (
-              <label key={id} className={`xgif-palette-option${selected ? ' is-selected' : ''}`}>
+              <label key={id} className={`prygif-palette-option${selected ? ' is-selected' : ''}`}>
                 <input
                   type="radio"
                   name={`${baseId}-palette`}
@@ -145,42 +145,42 @@ export function SettingsView({
                   checked={selected}
                   onChange={() => selectPalette(id)}
                 />
-                <span className="xgif-palette-name">{THEME_PALETTE_LABELS[id]}</span>
+                <span className="prygif-palette-name">{THEME_PALETTE_LABELS[id]}</span>
                 <span
-                  className="xgif-palette-swatches"
-                  data-xgif-palette={id}
+                  className="prygif-palette-swatches"
+                  data-prygif-palette={id}
                   aria-hidden="true"
                 >
-                  <span className="xgif-swatch xgif-swatch-bg" />
-                  <span className="xgif-swatch xgif-swatch-surface" />
-                  <span className="xgif-swatch xgif-swatch-accent" />
-                  <span className="xgif-swatch xgif-swatch-warning" />
+                  <span className="prygif-swatch prygif-swatch-bg" />
+                  <span className="prygif-swatch prygif-swatch-surface" />
+                  <span className="prygif-swatch prygif-swatch-accent" />
+                  <span className="prygif-swatch prygif-swatch-warning" />
                 </span>
               </label>
             );
           })}
         </div>
-        <p className="xgif-settings-note">Light/dark mode stays in the header.</p>
+        <p className="prygif-settings-note">Light/dark mode stays in the header.</p>
         {effectiveMode === 'light' ? (
-          <p className="xgif-settings-note">OLED is available in dark mode.</p>
+          <p className="prygif-settings-note">OLED is available in dark mode.</p>
         ) : null}
       </section>
 
-      <section className="xgif-settings-section" aria-labelledby={optimizationLabelId}>
-        <h3 id={optimizationLabelId} className="xgif-section-label">
+      <section className="prygif-settings-section" aria-labelledby={optimizationLabelId}>
+        <h3 id={optimizationLabelId} className="prygif-section-label">
           Optimization
         </h3>
-        <div className="xgif-setting-row">
-          <label htmlFor={lossyId} className="xgif-setting-label">
+        <div className="prygif-setting-row">
+          <label htmlFor={lossyId} className="prygif-setting-label">
             Lossy compression
           </label>
-          <output htmlFor={lossyId} className="xgif-setting-value">
+          <output htmlFor={lossyId} className="prygif-setting-value">
             {settings.lossy}
           </output>
         </div>
         <input
           id={lossyId}
-          className="xgif-range"
+          className="prygif-range"
           type="range"
           min={LOSSY_MIN}
           max={LOSSY_MAX}
@@ -189,29 +189,29 @@ export function SettingsView({
           aria-describedby={lossyHintId}
           onChange={updateLossy}
         />
-        <div className="xgif-range-scale" aria-hidden="true">
+        <div className="prygif-range-scale" aria-hidden="true">
           <span>Cleaner</span>
           <span>Smaller</span>
         </div>
-        <p id={lossyHintId} className="xgif-settings-note">
+        <p id={lossyHintId} className="prygif-settings-note">
           Higher values make smaller files with more visible compression.
         </p>
       </section>
 
-      <section className="xgif-settings-section" aria-labelledby={fpsLabelId}>
-        <h3 id={fpsLabelId} className="xgif-section-label">
+      <section className="prygif-settings-section" aria-labelledby={fpsLabelId}>
+        <h3 id={fpsLabelId} className="prygif-section-label">
           Frame-rate caps
         </h3>
         {PRESET_LIST.map(def => {
           const selectId = `${baseId}-fps-${def.id}`;
           return (
-            <div className="xgif-fps-row" key={def.id}>
-              <label htmlFor={selectId} className="xgif-setting-label">
+            <div className="prygif-fps-row" key={def.id}>
+              <label htmlFor={selectId} className="prygif-setting-label">
                 {def.label}
               </label>
               <select
                 id={selectId}
-                className="xgif-select"
+                className="prygif-select"
                 value={fpsSelectValue(settings.fpsCaps[def.id])}
                 onChange={event => updateFpsCap(def.id, event.target.value)}
               >
@@ -225,12 +225,12 @@ export function SettingsView({
             </div>
           );
         })}
-        <p className="xgif-settings-note">Caps only lower the frame rate.</p>
+        <p className="prygif-settings-note">Caps only lower the frame rate.</p>
       </section>
 
       <button
         type="button"
-        className="xgif-button xgif-button-secondary xgif-settings-reset"
+        className="prygif-button prygif-button-secondary prygif-settings-reset"
         onClick={restoreDefaults}
       >
         Restore defaults

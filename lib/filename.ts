@@ -12,5 +12,5 @@ export function formatGifFilename(date: Date): string {
   const hours = pad(date.getHours());
   const minutes = pad(date.getMinutes());
   const seconds = pad(date.getSeconds());
-  return `xgif-${year}-${month}-${day}_${hours}-${minutes}-${seconds}.gif`;
+  return `prygif-${year}-${month}-${day}_${hours}-${minutes}-${seconds}.gif`;
 }

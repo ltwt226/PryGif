@@ -8,7 +8,7 @@ import {
   type PresetId,
 } from './types';
 
-export const SETTINGS_STORAGE_KEY = 'xgif.settings.v1';
+export const SETTINGS_STORAGE_KEY = 'prygif.settings.v1';
 export const LOSSY_MIN = 15;
 export const LOSSY_MAX = 30;
 export const DEFAULT_LOSSY = 30;

@@ -3,22 +3,22 @@ import type { OffscreenToBackground, PopupToBackground } from '../messages';
 import { errorMessage, isRecord } from './chrome';
 
 const HANDLED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
-  'XGIF_START_JOB',
-  'XGIF_SET_PRESET',
-  'XGIF_SET_SETTINGS',
-  'XGIF_CANCEL_JOB',
-  'XGIF_DISMISS_JOB',
-  'XGIF_SHOW_IN_FOLDER',
-  'XGIF_RECONCILE',
-  'XGIF_JOB_PROGRESS',
-  'XGIF_JOB_RESULT',
-  'XGIF_JOB_ERROR',
+  'PRYGIF_START_JOB',
+  'PRYGIF_SET_PRESET',
+  'PRYGIF_SET_SETTINGS',
+  'PRYGIF_CANCEL_JOB',
+  'PRYGIF_DISMISS_JOB',
+  'PRYGIF_SHOW_IN_FOLDER',
+  'PRYGIF_RECONCILE',
+  'PRYGIF_JOB_PROGRESS',
+  'PRYGIF_JOB_RESULT',
+  'PRYGIF_JOB_ERROR',
 ]);
 
 const OFFSCREEN_JOB_MESSAGE_TYPES: ReadonlySet<string> = new Set([
-  'XGIF_JOB_PROGRESS',
-  'XGIF_JOB_RESULT',
-  'XGIF_JOB_ERROR',
+  'PRYGIF_JOB_PROGRESS',
+  'PRYGIF_JOB_RESULT',
+  'PRYGIF_JOB_ERROR',
 ]);
 
 const DEFAULT_BACKGROUND_ERROR = 'Something went wrong. Please try again.';
@@ -85,50 +85,50 @@ export function createBackgroundController(
 
   async function handleMessage(message: Record<string, unknown> & { type: string }): Promise<unknown> {
     switch (message.type) {
-      case 'XGIF_START_JOB': {
-        const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_START_JOB' }>;
+      case 'PRYGIF_START_JOB': {
+        const request = message as unknown as Extract<PopupToBackground, { type: 'PRYGIF_START_JOB' }>;
         return await coordinator.startJob({
           statusId: request.statusId,
           preset: request.preset,
           media: request.media,
         });
       }
-      case 'XGIF_SET_PRESET': {
-        const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_SET_PRESET' }>;
+      case 'PRYGIF_SET_PRESET': {
+        const request = message as unknown as Extract<PopupToBackground, { type: 'PRYGIF_SET_PRESET' }>;
         return await coordinator.setPreset(request.preset);
       }
-      case 'XGIF_SET_SETTINGS': {
-        const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_SET_SETTINGS' }>;
+      case 'PRYGIF_SET_SETTINGS': {
+        const request = message as unknown as Extract<PopupToBackground, { type: 'PRYGIF_SET_SETTINGS' }>;
         return await coordinator.setSettings(request.settings);
       }
-      case 'XGIF_CANCEL_JOB': {
-        const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_CANCEL_JOB' }>;
+      case 'PRYGIF_CANCEL_JOB': {
+        const request = message as unknown as Extract<PopupToBackground, { type: 'PRYGIF_CANCEL_JOB' }>;
         return await coordinator.cancelJob(request.jobId);
       }
-      case 'XGIF_DISMISS_JOB': {
-        const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_DISMISS_JOB' }>;
+      case 'PRYGIF_DISMISS_JOB': {
+        const request = message as unknown as Extract<PopupToBackground, { type: 'PRYGIF_DISMISS_JOB' }>;
         return await coordinator.dismissJob(request.jobId);
       }
-      case 'XGIF_SHOW_IN_FOLDER': {
-        const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_SHOW_IN_FOLDER' }>;
+      case 'PRYGIF_SHOW_IN_FOLDER': {
+        const request = message as unknown as Extract<PopupToBackground, { type: 'PRYGIF_SHOW_IN_FOLDER' }>;
         return await coordinator.showInFolder(request.jobId);
       }
-      case 'XGIF_RECONCILE': {
+      case 'PRYGIF_RECONCILE': {
         await coordinator.reconcile();
         return { ok: true };
       }
-      case 'XGIF_JOB_PROGRESS': {
-        const request = message as unknown as Extract<OffscreenToBackground, { type: 'XGIF_JOB_PROGRESS' }>;
+      case 'PRYGIF_JOB_PROGRESS': {
+        const request = message as unknown as Extract<OffscreenToBackground, { type: 'PRYGIF_JOB_PROGRESS' }>;
         await coordinator.handleProgress(request.jobId, request.phase);
         return { ok: true };
       }
-      case 'XGIF_JOB_RESULT': {
-        const request = message as unknown as Extract<OffscreenToBackground, { type: 'XGIF_JOB_RESULT' }>;
+      case 'PRYGIF_JOB_RESULT': {
+        const request = message as unknown as Extract<OffscreenToBackground, { type: 'PRYGIF_JOB_RESULT' }>;
         await coordinator.handleResult(request.jobId, request.result);
         return { ok: true };
       }
-      case 'XGIF_JOB_ERROR': {
-        const request = message as unknown as Extract<OffscreenToBackground, { type: 'XGIF_JOB_ERROR' }>;
+      case 'PRYGIF_JOB_ERROR': {
+        const request = message as unknown as Extract<OffscreenToBackground, { type: 'PRYGIF_JOB_ERROR' }>;
         await coordinator.handleError(request.jobId, request.error);
         return { ok: true };
       }

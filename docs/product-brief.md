@@ -27,7 +27,7 @@ While scrolling X in Brave, I open a post, click the PryGif toolbar icon, and co
 - If the post itself has more than one video or GIF, I pick which one to grab.
 - Every finished GIF gets one light, automatic optimization pass (lossy compression level around 15–30). There is no strict size target for now.
 - The popup offers three quality presets—Match source (default), Balanced, and Compact—and remembers my last choice. Match source never exceeds 1080p; there are no custom fields and no size estimates.
-- The finished GIF saves automatically to Brave's Downloads folder, named with a local date-and-time stamp (e.g. `xgif-2026-12-31_14-05-32.gif`). Only the GIF is saved.
+- The finished GIF saves automatically to Brave's Downloads folder, named with a local date-and-time stamp (e.g. `prygif-2026-12-31_14-05-32.gif`). Only the GIF is saved.
 - No site hopping, no manual uploading, and ideally no pasting links by hand (a paste-a-link fallback is a nice-to-have).
 
 ## Known requirements
@@ -44,7 +44,7 @@ While scrolling X in Brave, I open a post, click the PryGif toolbar icon, and co
 - Popup quality presets: Match source (default; source frame rate, resolution scaled down to at most 1080p), Balanced (shorter side ≤720 px, ≤15 fps), and Compact (shorter side ≤480 px, ≤15 fps). Presets scale down only; the popup remembers the last choice.
 - No preset outputs above 1080p ("shorter side ≤1080 px"). No pre-conversion size estimate is shown.
 - Finished GIF saves automatically to Brave's Downloads folder, with no forced save dialog or subfolder; if Brave is set to ask where to save files, that browser setting still applies.
-- Only the finished `.gif` is saved, not the source video. Filename format: `xgif-YYYY-MM-DD_HH-MM-SS.gif` in local 24-hour time.
+- Only the finished `.gif` is saved, not the source video. Filename format: `prygif-YYYY-MM-DD_HH-MM-SS.gif` in local 24-hour time.
 - Feedback: popup shows “Converting…” then “Optimizing…”; on success it shows “Saved to Downloads,” the filename, actual file size, and a “Show in folder” button until closed. Closing the popup does not cancel the job; the toolbar icon shows busy, done, or failed. No system notifications in v1.
 - While a job is fetching, converting, or optimizing, the popup offers Cancel: it stops the job immediately, saves nothing, shows “Stopped,” and frees PryGif for a new grab. Cancel is not offered once saving has started.
 - GIF rendering defaults: two-pass palette workflow with `palettegen=stats_mode=diff`, `paletteuse=dither=sierra2_4a`, infinite loop, no audio; one gifsicle optimization pass at `-O2 --lossy=30`.
@@ -55,7 +55,7 @@ While scrolling X in Brave, I open a post, click the PryGif toolbar icon, and co
 
 ## Open items
 
-Product decisions are recorded in [decisions.md](decisions.md), and the technical design is in [the design doc](superpowers/specs/2026-12-31-xgif-design.md). Deferred:
+Product decisions are recorded in [decisions.md](decisions.md), and the technical design is in [the design doc](superpowers/specs/2026-12-31-prygif-design.md). Deferred:
 
 - If the ~8 MB cap is revisited later, decide whether it is a hard cap or a best-effort pass with a warning.
 
