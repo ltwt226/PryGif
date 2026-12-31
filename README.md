@@ -49,6 +49,7 @@ To try the production build in Brave: run `npm run build`, then `npm run verify:
 - [Design](docs/superpowers/specs/2026-12-31-xgif-design.md): the approved technical design for XGif.
 - [Implementation plan](docs/superpowers/plans/2026-12-31-xgif-implementation.md): task-by-task build plan for v1.
 - [Popup theme design](docs/superpowers/specs/2026-12-31-popup-theme-design.md) and [plan](docs/superpowers/plans/2026-12-31-popup-theme.md): the light/dark theme behavior and build steps.
+- [Theme catalog](docs/themes.md): documented palettes for future selectable themes — current Aubergine, an Aubergine Neutral carbon copy with a neutral black dark background, and the pre-overhaul Legacy Slate theme.
 - [Decisions](docs/decisions.md): choices made so far, as the project takes shape.
 - [Agent notes](AGENTS.md): project layout, commands, and guardrails for AI coding agents working in this repo.
 - [Agent handbook](docs/agent.md): detailed engineering decisions, architecture contracts, pipeline/test landmines, and known debt.
