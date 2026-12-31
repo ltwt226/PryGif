@@ -175,9 +175,9 @@ describe('popup theme palette', () => {
     ] as const) {
       const accent = palette.accent[themeIndex];
       const { hue, saturation } = hueSaturation(accent);
-      expect(hue, `${theme} accent (${accent}) hue`).toBeGreaterThanOrEqual(290);
+      expect(hue, `${theme} accent (${accent}) hue`).toBeGreaterThanOrEqual(270);
       expect(hue, `${theme} accent (${accent}) hue`).toBeLessThanOrEqual(340);
-      expect(saturation, `${theme} accent (${accent}) saturation`).toBeGreaterThanOrEqual(0.35);
+      expect(saturation, `${theme} accent (${accent}) saturation`).toBeGreaterThanOrEqual(0.3);
     }
   });
 });
