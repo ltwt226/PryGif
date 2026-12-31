@@ -2,8 +2,41 @@
 
 ## Project state
 
-- Planning stage only. This repo currently holds documentation and no source code.
-- Delivery shape and implementation stack are chosen and validated by the feasibility spike: a pure Brave extension with local, in-browser conversion (TypeScript + WXT + React; FFmpeg.wasm + gifsicle.wasm in an offscreen document, two-pass palette, gifsicle `-O2 --lossy=30`). The design is approved and the implementation plan is written at `docs/superpowers/plans/2026-12-31-xgif-implementation.md`; implementation has not started. No product code exists yet, and build, test, lint, and release commands are not set up. Once scaffolding lands, add the real layout and commands to this file and delete this note.
+- **v1 implementation is complete** and the automated checks pass (TypeScript compile, Vitest unit suite, production build + manifest guard, and Playwright e2e against the installed Brave). **Manual smoke in real, logged-in Brave:** the user tried the production build in their logged-in Brave and reported it working (informal pass; not every edge case on the full checklist was individually confirmed by hand; see `docs/decisions.md`).
+- Delivery shape and implementation stack are chosen and validated by the feasibility spike: a pure Brave extension with local, in-browser conversion (TypeScript + WXT + React; FFmpeg.wasm + gifsicle.wasm in an offscreen document, two-pass palette, gifsicle `-O2 --lossy=30`). The design is approved at `docs/superpowers/specs/2026-12-31-xgif-design.md`; the task-by-task plan is at `docs/superpowers/plans/2026-12-31-xgif-implementation.md`.
+- Package manager is npm (`package-lock.json`). Node >= 22 is required (WXT 0.21); on this Windows machine Node is at `C:\Program Files\nodejs`. Target browser is Brave desktop on Windows.
+
+## Layout and development
+
+- `entrypoints/`: WXT entrypoints — `background.ts` (service worker: messaging, badge, downloads, reconcile), `popup/` (React popup container), `offscreen/` (offscreen document and `run-job.ts` conversion pipeline), `xgif-hook.content.ts` (MAIN-world `document_start` capture of X GraphQL media), `xgif-relay.content.ts` (isolated-world relay for popup queries).
+- `lib/`: framework-free logic — URL/preset/filename rules (`site.ts`, `presets.ts`, `filename.ts`), extraction cache/hook/relay protocol (`extraction/`), job state and coordinator (`jobs/`), pipeline commands/loader/probe/source (`pipeline/`), popup view model (`popup/view.ts`), message and shared types.
+- `components/popup/`: presentational React popup components and CSS.
+- `tests/unit/`: Vitest + Testing Library + jsdom + WXT fakeBrowser tests (`tests/unit/setup.ts`). `tests/e2e/`: Playwright tests run against the installed Brave (`extraction.spec.ts`, `pipeline.spec.ts`, `job-flow.spec.ts`) plus the E2E-only bridge page (`bridge.html`, `bridge.js`).
+- `scripts/`: `prepare-assets.mjs`, `fetch-e2e-fixture.mjs`, `prepare-e2e-build.mjs`, `verify-manifest.mjs`.
+- `types/`: ambient type declarations for `gifsicle-wasm-browser`.
+- Generated and gitignored — never commit or hand-edit: `public/ffmpeg/` and `public/gifsicle-worker.js` (engine assets copied by `npm run prepare:assets`, which `npm run build` also runs), `tests/fixtures/.cache/` (sample MP4 downloaded by `npm run fixtures:e2e`), `.output/`, `.wxt/`, `test-results/`, `.superpowers/`.
+
+### Commands
+
+Run from the repo root. In PowerShell, put Node on PATH and use `npm.cmd` if `npm.ps1` is blocked:
+
+```powershell
+$env:PATH = 'C:\Program Files\nodejs;' + $env:PATH
+npm.cmd install
+npm.cmd run dev             # WXT dev server with the extension
+npm.cmd run compile         # tsc --noEmit
+npm.cmd test                # Vitest unit suite
+npm.cmd run build           # prepare assets + production build -> .output/chrome-mv3
+npm.cmd run verify:manifest # production manifest/permissions/CSP/build guard
+npm.cmd run fixtures:e2e    # download/cache the e2e sample MP4 (network once)
+npm.cmd run build:e2e       # E2E build only (XGIF_E2E=1 + bridge page)
+npm.cmd run test:e2e        # build:e2e then Playwright against installed Brave
+npm.cmd run prepare:assets  # copy FFmpeg.wasm and gifsicle worker into public/
+```
+
+- `test:e2e` leaves the E2E variant in `.output/chrome-mv3` (adds `http://127.0.0.1/*` host access and `bridge.html`/`bridge.js`). Always finish with `npm run build && npm run verify:manifest` so the production build is what remains in `.output/chrome-mv3`.
+- E2E uses the installed Brave at `C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe` by default; set `BRAVE_PATH` to override. Do not download Playwright browsers. E2E tests skip when Brave is not found.
+- `fixtures:e2e` caches the public 10 s 360p sample MP4 at `tests/fixtures/.cache/sample-360.mp4`; pipeline and job-flow e2e need it. No lint or format script exists.
 
 ## What we're building
 
@@ -42,7 +75,7 @@
 
 ## Docs
 
-- `README.md`: human overview and docs index.
+- `README.md`: human overview, current status, development commands, and docs index.
 - `docs/product-brief.md`: problem, current manual workflow, known requirements, open questions.
 - `docs/superpowers/specs/2026-12-31-xgif-design.md`: the approved technical design.
 - `docs/superpowers/plans/2026-12-31-xgif-implementation.md`: the task-by-task implementation plan for v1.

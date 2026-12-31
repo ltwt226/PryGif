@@ -1,3 +1,15 @@
 # Worktree and SDD scratch directories
 .worktrees/
 .superpowers/
+
+# Dependencies and build output
+node_modules/
+.output/
+.wxt/
+coverage/
+test-results/
+playwright-report/
+tests/fixtures/.cache/
+public/ffmpeg/
+public/gifsicle-worker.js
+*.tsbuildinfo

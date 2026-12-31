@@ -2,6 +2,18 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Final review fix wave and user-reported manual smoke
+
+- **Final whole-branch review completed and fixed in one fix wave.** The reviewer found one Important issue (specific offscreen conversion errors were lost across service-worker suspension/startup reconcile) and eight Minor hardening items. Commit `71f7e47` addressed them (offscreen retains its error until reconcile consumes it; reconcile-completed saves set the done badge; `saving` jobs are protected from reconcile failure writes; longer status retry budget; busy-offscreen retry; validated media sanitization; queue-safe active-job selection; sender validation; background helpers/tests extracted; small hardening cleanups). The scoped re-review found all findings addressed with no new Critical/Important breakage.
+- **Follow-up automated verification:** TypeScript compile clean; Vitest 18 files / 294 tests passed; production `npm run build` + `npm run verify:manifest` passed; Playwright e2e 9/9 passed against installed Brave (3 extraction, 2 pipeline, 4 job-flow, including the offscreen-error/startup and START_JOB failure paths). The production build was rebuilt and verified afterward.
+- **Manual real-Brave smoke (user-reported, informal):** the user loaded the production build in their logged-in Brave, tried it, and reported it working. This was a brief trial; the full checklist (multi-media picker, >60 s warning, every preset, cancel, Show in folder, dismiss, etc.) was not individually confirmed by hand. Automated tests cover the underlying logic and e2e flows.
+
+## 2026-12-31: v1 implemented and automatically verified; manual real-Brave smoke pending
+
+- **v1 implementation landed against the approved design.** The repo holds the WXT MV3 Brave extension with the decided permissions, host permissions, CSP, presets, and pipeline (see earlier entries). No product decision changed during implementation.
+- **Automated verification passed on 2026-12-31:** `npm run compile` clean; `npm test` 16 files / 259 tests passed; production `npm run build` + `npm run verify:manifest` passed (`manifest OK`, no `127.0.0.1` host permission, no E2E bridge files or `__XGIF_E2E__` identifier); `npm run fixtures:e2e`; `npm run test:e2e` 8/8 Playwright tests passed against the installed Brave (3 extraction, 2 pipeline, 3 job-flow). The production build was rebuilt and re-verified afterward so `.output/chrome-mv3` holds the production variant.
+- **Manual smoke in the user's logged-in real Brave is still pending.** It must confirm: an X GIF post produces a true GIF; a regular video uses the highest-quality variant; a multi-video/X GIF post lists only focal-post items and lets the user pick one; a photos-only post reports no media; feed/profile/search shows the scope notice; a >60 s clip warns and allows "Grab anyway"; each preset applies and the last one persists; closing the popup mid-job and reopening shows the outcome; Cancel stops a running job without saving and a new grab works afterward; Show in folder works; dismissing a terminal job works. Automated tests cover the logic and the unpacked-extension flow, not the live logged-in X page.
+
 ## 2026-12-31: Design approved; implementation plan written
 
 - **Design approved.** The user approved `docs/superpowers/specs/2026-12-31-xgif-design.md` after the builder check and review decisions above. Product decisions are settled; implementation details left open in the design belong to the builder.
