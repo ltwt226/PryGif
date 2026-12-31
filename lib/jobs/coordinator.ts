@@ -18,6 +18,7 @@ import type {
   PresetId,
 } from '../types';
 import {
+  canCancel,
   createJobRecord,
   getActiveJob,
   isTerminalState,
@@ -47,7 +48,15 @@ const OFFSCREEN_PHASES: ReadonlySet<string> = new Set(['fetching', 'converting',
 const BUSY_MESSAGE = 'XGif is still working on the previous GIF.';
 const DEFAULT_START_ERROR = 'Could not start the conversion.';
 const DEFAULT_SAVE_ERROR = 'Could not save the GIF to Downloads.';
-const NOT_IMPLEMENTED = 'Not implemented';
+const CANCEL_SAVING_ERROR = 'The GIF is already being saved.';
+const CANCEL_FINISHED_ERROR = 'The job has already finished.';
+const CANCEL_REFUSED_ERROR = 'This job cannot be cancelled.';
+const JOB_NOT_FOUND_ERROR = 'The job could not be found.';
+const DISMISS_NOT_TERMINAL_ERROR = 'Only finished jobs can be dismissed.';
+const SAVE_INTERRUPTED_MESSAGE = 'Save was interrupted; try again';
+const INTERRUPTED_MESSAGE = 'The GIF was interrupted. Please try again.';
+const SHOW_NO_DOWNLOAD_ERROR = 'This GIF has no saved download to show.';
+const SHOW_FAILED_ERROR = 'Could not show the GIF in its folder.';
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.trim().length > 0) return error.message;
@@ -83,6 +92,26 @@ function toJobResult(result: PipelineResult): JobResult {
   };
 }
 
+function badgeForJobs(jobs: JobRecord[]): BadgeState {
+  if (jobs.some(job => !isTerminalState(job.state))) return 'busy';
+  return jobs[0]?.state === 'error' ? 'error' : 'idle';
+}
+
+function cancelRefusal(job: JobRecord | undefined): string | null {
+  if (!job) return JOB_NOT_FOUND_ERROR;
+  if (job.state === 'saving') return CANCEL_SAVING_ERROR;
+  if (isTerminalState(job.state)) return CANCEL_FINISHED_ERROR;
+  if (!canCancel(job)) return CANCEL_REFUSED_ERROR;
+  return null;
+}
+
+function isStaleOffscreen(status: OffscreenStatus | null, jobs: JobRecord[]): boolean {
+  if (!status) return false;
+  if (status.state === 'idle') return true;
+  const owner = jobs.find(job => job.id === status.jobId);
+  return !owner || isTerminalState(owner.state);
+}
+
 function validateStartInput(input: { statusId: string; preset: PresetId; media: MediaItem }): string | null {
   if (!input || typeof input.statusId !== 'string' || !STATUS_ID_PATTERN.test(input.statusId)) {
     return 'The post status ID is invalid.';
@@ -112,10 +141,31 @@ function validateStartInput(input: { statusId: string; preset: PresetId; media: 
   return null;
 }
 
+class SerialGate {
+  private tail: Promise<void> = Promise.resolve();
+
+  async run<T>(work: () => Promise<T>): Promise<T> {
+    const previous = this.tail;
+    let release!: () => void;
+    this.tail = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    try {
+      await previous;
+      return await work();
+    } finally {
+      release();
+    }
+  }
+}
+
 export class JobCoordinator {
   private readonly deps: CoordinatorDeps;
   private readonly savesInFlight = new Set<string>();
-  private startGate: Promise<void> = Promise.resolve();
+  private readonly dispatching = new Set<string>();
+  private readonly startGate = new SerialGate();
+  private readonly stateGate = new SerialGate();
+  private readonly reconcileGate = new SerialGate();
 
   constructor(deps: CoordinatorDeps) {
     this.deps = deps;
@@ -126,15 +176,116 @@ export class JobCoordinator {
   }
 
   async reconcile(): Promise<void> {
-    // Task 8 implements reconciliation after worker restart and popup nudges.
+    await this.reconcileGate.run(() => this.reconcileOnce());
+  }
+
+  private async reconcileOnce(): Promise<void> {
+    let status: OffscreenStatus | null;
+    try {
+      status = await this.deps.getOffscreenStatus();
+    } catch {
+      status = null;
+    }
+
+    let dispatchedJobId: string | null = null;
+    let saveFlowRan = false;
+
+    // A live result-ready offscreen job enters the idempotent save flow. A job
+    // already saving with a downloadId only resumes waiting; one saving without
+    // a downloadId fails as interrupted rather than risk a duplicate download.
+    if (status !== null && status.state === 'result-ready') {
+      saveFlowRan = (await this.runSaveFlow(status.jobId, status.result, false)) || saveFlowRan;
+    }
+
+    // Recover every non-queued job that has no healthy live offscreen owner.
+    const snapshot = await this.deps.loadState();
+    for (const snapshotJob of snapshot.jobs) {
+      if (isTerminalState(snapshotJob.state) || snapshotJob.state === 'queued') continue;
+
+      const fresh = await this.deps.loadState();
+      const current = fresh.jobs.find(job => job.id === snapshotJob.id);
+      if (!current || isTerminalState(current.state) || current.state === 'queued') continue;
+      // Jobs owned by an in-flight handler in this worker instance are healthy
+      // even if the offscreen status has not caught up yet.
+      if (this.savesInFlight.has(current.id) || this.dispatching.has(current.id)) continue;
+
+      if (
+        status !== null &&
+        status.state === 'running' &&
+        status.jobId === current.id &&
+        current.state !== 'saving'
+      ) {
+        // Reattach to the healthy live offscreen job; leave its record untouched.
+        continue;
+      }
+      if (status !== null && status.state === 'result-ready' && status.jobId === current.id) {
+        // Already handled above (or owned by an in-flight save); never fail it.
+        continue;
+      }
+
+      if (current.state === 'saving') {
+        if (current.downloadId !== undefined) {
+          saveFlowRan = (await this.resumeSave(current.id, current.downloadId, false)) || saveFlowRan;
+        } else {
+          await this.failJob(
+            current.id,
+            { code: 'save-interrupted', message: SAVE_INTERRUPTED_MESSAGE },
+            false,
+          );
+        }
+        continue;
+      }
+
+      await this.failJob(current.id, { code: 'interrupted', message: INTERRUPTED_MESSAGE }, false);
+    }
+
+    // Queued jobs: dispatch the oldest when nothing is active and offscreen is
+    // idle or absent; otherwise a queued job with no live owner is interrupted.
+    const beforeQueued = await this.deps.loadState();
+    const queuedIds = beforeQueued.jobs
+      .filter(job => job.state === 'queued')
+      .map(job => job.id);
+    if (queuedIds.length > 0) {
+      const hasNonQueuedActive = beforeQueued.jobs.some(
+        job => !isTerminalState(job.state) && job.state !== 'queued',
+      );
+      const offscreenIdleOrAbsent = status === null || status.state === 'idle';
+      if (!hasNonQueuedActive && offscreenIdleOrAbsent) {
+        await this.startGate.run(async () => {
+          const latest = await this.deps.loadState();
+          if (latest.jobs.some(job => !isTerminalState(job.state) && job.state !== 'queued')) {
+            return;
+          }
+          const next = pickNextQueuedJob(latest.jobs);
+          if (!next) return;
+          dispatchedJobId = next.id;
+          await this.dispatchJob(next.id);
+        });
+      } else {
+        for (const jobId of queuedIds) {
+          await this.failJob(jobId, { code: 'interrupted', message: INTERRUPTED_MESSAGE }, false);
+        }
+      }
+    }
+
+    const finalState = await this.deps.loadState();
+    if (
+      dispatchedJobId === null &&
+      (isStaleOffscreen(status, finalState.jobs) || (saveFlowRan && status === null))
+    ) {
+      await this.closeOffscreenBestEffort();
+    }
+    await this.deps.setBadge(badgeForJobs(finalState.jobs));
   }
 
   async setPreset(preset: PresetId): Promise<SimpleResponse> {
     if (!isPresetId(preset)) {
       return { ok: false, error: 'The selected quality preset is invalid.' };
     }
-    const state = await this.deps.loadState();
-    await this.deps.saveState({ ...state, lastPreset: preset });
+    await this.stateGate.run(async () => {
+      const state = await this.deps.loadState();
+      await this.deps.saveState({ ...state, lastPreset: preset });
+    });
     return { ok: true };
   }
 
@@ -151,234 +302,370 @@ export class JobCoordinator {
     // Serialize the whole start operation (state check, creation, dispatch) so
     // concurrent start messages cannot both observe an idle queue and create
     // two non-terminal jobs. Later callers wait, then observe the active job.
-    const previous = this.startGate;
-    let release!: () => void;
-    this.startGate = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    try {
-      await previous;
+    return await this.startGate.run<StartJobResponse>(async () => {
+      const created = await this.stateGate.run<
+        { busy: true; active: JobRecord } | { busy: false; nextId: string | null }
+      >(async () => {
+        const state = await this.deps.loadState();
+        const active = getActiveJob(state.jobs);
+        if (active) {
+          return { busy: true, active };
+        }
 
-      const state = await this.deps.loadState();
-      const active = getActiveJob(state.jobs);
-      if (active) {
-        return { ok: false, code: 'busy', job: active, error: BUSY_MESSAGE };
-      }
+        const now = this.deps.now();
+        const job = createJobRecord({
+          id: this.deps.newId(),
+          statusId: input.statusId,
+          preset: input.preset,
+          media: input.media,
+          filename: formatGifFilename(new Date(now)),
+          now,
+        });
+        const createdState: PersistedState = { ...state, jobs: pruneJobs([job, ...state.jobs]) };
+        await this.deps.saveState(createdState);
+        await this.deps.setBadge('busy');
 
-      const now = this.deps.now();
-      const job = createJobRecord({
-        id: this.deps.newId(),
-        statusId: input.statusId,
-        preset: input.preset,
-        media: input.media,
-        filename: formatGifFilename(new Date(now)),
-        now,
+        return { busy: false, nextId: pickNextQueuedJob(createdState.jobs)?.id ?? null };
       });
-      const createdState: PersistedState = { ...state, jobs: pruneJobs([job, ...state.jobs]) };
-      await this.deps.saveState(createdState);
-      await this.deps.setBadge('busy');
 
-      const next = pickNextQueuedJob(createdState.jobs);
-      if (!next) {
+      if (created.busy) {
+        return { ok: false, code: 'busy', job: created.active, error: BUSY_MESSAGE };
+      }
+      if (created.nextId === null) {
         return { ok: false, code: 'failed', error: 'No queued job was found to start.' };
       }
-      return await this.dispatchJob(next.id);
-    } finally {
-      release();
-    }
+      return await this.dispatchJob(created.nextId);
+    });
   }
 
   async handleProgress(jobId: string, phase: OffscreenPhase): Promise<void> {
     if (!OFFSCREEN_PHASES.has(phase)) return;
     if (this.savesInFlight.has(jobId)) return;
 
-    const state = await this.deps.loadState();
-    const index = state.jobs.findIndex(job => job.id === jobId);
-    const current = index === -1 ? undefined : state.jobs[index];
-    if (!current) return;
-    if (isTerminalState(current.state) || current.state === 'saving') return;
-
-    const updated: JobRecord = { ...current, state: phase, updatedAt: this.deps.now() };
-    const jobs = state.jobs.slice();
-    jobs[index] = updated;
-    await this.deps.saveState({ ...state, jobs });
+    await this.updateJob(jobId, job => {
+      if (job.state === 'saving') return null;
+      return { ...job, state: phase, updatedAt: this.deps.now() };
+    });
   }
 
   async handleResult(jobId: string, result: PipelineResult): Promise<void> {
-    if (this.savesInFlight.has(jobId)) return;
-    this.savesInFlight.add(jobId);
-    try {
-      const initialState = await this.deps.loadState();
-      const initialJob = initialState.jobs.find(job => job.id === jobId);
-      if (!initialJob || isTerminalState(initialJob.state)) return;
-
-      let downloadId: number;
-      if (initialJob.downloadId === undefined) {
-        const now = this.deps.now();
-        const savingJob: JobRecord = {
-          ...initialJob,
-          state: 'saving',
-          result: toJobResult(result),
-          updatedAt: now,
-        };
-        await this.deps.saveState({
-          ...initialState,
-          jobs: initialState.jobs.map(job => (job.id === jobId ? savingJob : job)),
-        });
-
-        let returnedId: number;
-        try {
-          returnedId = await this.deps.startDownload(result.blobUrl, initialJob.filename);
-        } catch (error) {
-          await this.failSave(jobId, errorMessage(error, DEFAULT_SAVE_ERROR));
-          return;
-        }
-
-        const persisted = await this.mutateJob(jobId, job => ({
-          ...job,
-          downloadId: returnedId,
-          updatedAt: this.deps.now(),
-        }));
-        if (!persisted) {
-          await this.closeOffscreenBestEffort();
-          return;
-        }
-        downloadId = returnedId;
-      } else {
-        downloadId = initialJob.downloadId;
-      }
-
-      try {
-        const download = await this.deps.waitForDownload(downloadId);
-        const now = this.deps.now();
-        await this.mutateJob(jobId, job => ({
-          ...job,
-          state: 'done',
-          ...(download.savedName !== undefined ? { savedName: download.savedName } : {}),
-          finishedAt: now,
-          updatedAt: now,
-        }));
-      } catch (error) {
-        await this.failSave(jobId, errorMessage(error, DEFAULT_SAVE_ERROR));
-        return;
-      }
-
-      await this.deps.setBadge('done');
-      await this.closeOffscreenBestEffort();
-    } finally {
-      this.savesInFlight.delete(jobId);
-    }
+    await this.runSaveFlow(jobId, result, true);
   }
 
   async handleError(jobId: string, error: JobError): Promise<void> {
     if (this.savesInFlight.has(jobId)) return;
 
-    const state = await this.deps.loadState();
-    const index = state.jobs.findIndex(job => job.id === jobId);
-    const current = index === -1 ? undefined : state.jobs[index];
-    if (!current) return;
-    if (isTerminalState(current.state) || current.state === 'saving') return;
-
-    const now = this.deps.now();
-    const updated: JobRecord = {
-      ...current,
-      state: 'error',
-      error: normalizeJobError(error),
-      finishedAt: now,
-      updatedAt: now,
-    };
-    const jobs = state.jobs.slice();
-    jobs[index] = updated;
-    await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
+    const failed = await this.updateJob(jobId, job => {
+      if (job.state === 'saving') return null;
+      const now = this.deps.now();
+      return {
+        ...job,
+        state: 'error',
+        error: normalizeJobError(error),
+        finishedAt: now,
+        updatedAt: now,
+      };
+    });
+    if (!failed) return;
     await this.deps.setBadge('error');
     await this.closeOffscreenBestEffort();
   }
 
-  async cancelJob(_jobId: string): Promise<SimpleResponse> {
-    return { ok: false, error: NOT_IMPLEMENTED };
+  async cancelJob(jobId: string): Promise<SimpleResponse> {
+    const state = await this.deps.loadState();
+    const current = state.jobs.find(job => job.id === jobId);
+    const refusal = cancelRefusal(current);
+    if (refusal !== null) {
+      return { ok: false, error: refusal };
+    }
+
+    // Persist the terminal state before closing the offscreen document so any
+    // late progress/result/error messages that arrive during the close are
+    // ignored and can never start a download.
+    const cancelled = await this.updateJob(jobId, job => {
+      if (!canCancel(job)) return null;
+      const now = this.deps.now();
+      return { ...job, state: 'cancelled', finishedAt: now, updatedAt: now };
+    });
+    if (!cancelled) {
+      const fresh = (await this.deps.loadState()).jobs.find(job => job.id === jobId);
+      return { ok: false, error: cancelRefusal(fresh) ?? CANCEL_REFUSED_ERROR };
+    }
+
+    await this.closeOffscreenBestEffort();
+    await this.deps.setBadge('idle');
+    return { ok: true };
   }
 
-  async dismissJob(_jobId: string): Promise<SimpleResponse> {
-    return { ok: false, error: NOT_IMPLEMENTED };
+  async dismissJob(jobId: string): Promise<SimpleResponse> {
+    const state = await this.deps.loadState();
+    const current = state.jobs.find(job => job.id === jobId);
+    if (!current) {
+      return { ok: false, error: JOB_NOT_FOUND_ERROR };
+    }
+    if (!isTerminalState(current.state)) {
+      return { ok: false, error: DISMISS_NOT_TERMINAL_ERROR };
+    }
+
+    return await this.stateGate.run<SimpleResponse>(async () => {
+      const latest = await this.deps.loadState();
+      const index = latest.jobs.findIndex(job => job.id === jobId);
+      const target = index === -1 ? undefined : latest.jobs[index];
+      if (!target) {
+        return { ok: false, error: JOB_NOT_FOUND_ERROR };
+      }
+      if (!isTerminalState(target.state)) {
+        return { ok: false, error: DISMISS_NOT_TERMINAL_ERROR };
+      }
+      const jobs = latest.jobs.slice();
+      jobs.splice(index, 1);
+      const nextState: PersistedState = { ...latest, jobs: pruneJobs(jobs) };
+      await this.deps.saveState(nextState);
+      await this.deps.setBadge(badgeForJobs(nextState.jobs));
+      return { ok: true };
+    });
   }
 
-  async showInFolder(_jobId: string): Promise<SimpleResponse> {
-    return { ok: false, error: NOT_IMPLEMENTED };
+  async showInFolder(jobId: string): Promise<SimpleResponse> {
+    const state = await this.deps.loadState();
+    const job = state.jobs.find(item => item.id === jobId);
+    if (!job) {
+      return { ok: false, error: JOB_NOT_FOUND_ERROR };
+    }
+    const downloadId = job.downloadId;
+    if (typeof downloadId !== 'number' || !Number.isFinite(downloadId)) {
+      return { ok: false, error: SHOW_NO_DOWNLOAD_ERROR };
+    }
+    try {
+      await this.deps.showDownload(downloadId);
+    } catch (error) {
+      return { ok: false, error: errorMessage(error, SHOW_FAILED_ERROR) };
+    }
+    return { ok: true };
+  }
+
+  private async runSaveFlow(
+    jobId: string,
+    result: PipelineResult,
+    finalize: boolean,
+  ): Promise<boolean> {
+    if (this.savesInFlight.has(jobId)) return false;
+    this.savesInFlight.add(jobId);
+    try {
+      await this.processResult(jobId, result, finalize);
+      return true;
+    } finally {
+      this.savesInFlight.delete(jobId);
+    }
+  }
+
+  private async resumeSave(jobId: string, downloadId: number, finalize: boolean): Promise<boolean> {
+    if (this.savesInFlight.has(jobId)) return false;
+    this.savesInFlight.add(jobId);
+    try {
+      await this.waitForSave(jobId, downloadId, finalize);
+      return true;
+    } finally {
+      this.savesInFlight.delete(jobId);
+    }
+  }
+
+  private async processResult(
+    jobId: string,
+    result: PipelineResult,
+    finalize: boolean,
+  ): Promise<void> {
+    const initialState = await this.deps.loadState();
+    const initialJob = initialState.jobs.find(job => job.id === jobId);
+    if (!initialJob || isTerminalState(initialJob.state)) return;
+
+    if (initialJob.state === 'saving') {
+      if (initialJob.downloadId === undefined) {
+        await this.failJob(
+          jobId,
+          { code: 'save-interrupted', message: SAVE_INTERRUPTED_MESSAGE },
+          finalize,
+        );
+        return;
+      }
+      await this.waitForSave(jobId, initialJob.downloadId, finalize);
+      return;
+    }
+
+    if (initialJob.downloadId !== undefined) {
+      await this.waitForSave(jobId, initialJob.downloadId, finalize);
+      return;
+    }
+
+    const savingJob = await this.updateJob(jobId, job => {
+      if (job.state === 'saving') return null;
+      return {
+        ...job,
+        state: 'saving',
+        result: toJobResult(result),
+        updatedAt: this.deps.now(),
+      };
+    });
+    if (!savingJob) return;
+
+    let returnedId: number;
+    try {
+      returnedId = await this.deps.startDownload(result.blobUrl, savingJob.filename);
+    } catch (error) {
+      await this.failSave(jobId, errorMessage(error, DEFAULT_SAVE_ERROR), finalize);
+      return;
+    }
+
+    const persisted = await this.updateJob(jobId, job => ({
+      ...job,
+      downloadId: returnedId,
+      updatedAt: this.deps.now(),
+    }));
+    if (!persisted) {
+      if (finalize) await this.closeOffscreenBestEffort();
+      return;
+    }
+
+    await this.waitForSave(jobId, returnedId, finalize);
+  }
+
+  private async waitForSave(jobId: string, downloadId: number, finalize: boolean): Promise<void> {
+    let completed: JobRecord | null;
+    try {
+      const download = await this.deps.waitForDownload(downloadId);
+      const now = this.deps.now();
+      completed = await this.updateJob(jobId, job => ({
+        ...job,
+        state: 'done',
+        ...(download.savedName !== undefined ? { savedName: download.savedName } : {}),
+        finishedAt: now,
+        updatedAt: now,
+      }));
+    } catch (error) {
+      await this.failSave(jobId, errorMessage(error, DEFAULT_SAVE_ERROR), finalize);
+      return;
+    }
+    if (!completed) return;
+    if (finalize) {
+      await this.deps.setBadge('done');
+      await this.closeOffscreenBestEffort();
+    }
+  }
+
+  private async failSave(jobId: string, message: string, finalize: boolean): Promise<void> {
+    await this.failJob(jobId, { code: 'save-failed', message }, finalize);
+  }
+
+  private async failJob(jobId: string, error: JobError, finalize: boolean): Promise<JobRecord | null> {
+    const now = this.deps.now();
+    const failed = await this.updateJob(jobId, job => ({
+      ...job,
+      state: 'error',
+      error,
+      finishedAt: now,
+      updatedAt: now,
+    }));
+    if (!failed) return null;
+    if (finalize) {
+      await this.deps.setBadge('error');
+      await this.closeOffscreenBestEffort();
+    }
+    return failed;
   }
 
   private async dispatchJob(jobId: string): Promise<StartJobResponse> {
-    const state = await this.deps.loadState();
-    const index = state.jobs.findIndex(job => job.id === jobId);
-    const current = index === -1 ? undefined : state.jobs[index];
-    if (!current) {
-      return { ok: false, code: 'failed', error: 'The queued job could not be found.' };
+    const transition = await this.stateGate.run<
+      { error: string; job?: JobRecord } | { error: null; job: JobRecord }
+    >(async () => {
+      const state = await this.deps.loadState();
+      const index = state.jobs.findIndex(job => job.id === jobId);
+      const current = index === -1 ? undefined : state.jobs[index];
+      if (!current) {
+        return { error: 'The queued job could not be found.' };
+      }
+      if (current.state !== 'queued') {
+        return { error: 'The job is no longer queued.', job: current };
+      }
+
+      const now = this.deps.now();
+      const fetchingJob: JobRecord = {
+        ...current,
+        state: 'fetching',
+        startedAt: now,
+        updatedAt: now,
+      };
+      const jobs = state.jobs.slice();
+      jobs[index] = fetchingJob;
+      await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
+      return { error: null, job: fetchingJob };
+    });
+
+    if (transition.error !== null) {
+      return transition.job
+        ? { ok: false, code: 'failed', error: transition.error, job: transition.job }
+        : { ok: false, code: 'failed', error: transition.error };
     }
+    const fetchingJob = transition.job;
 
-    const now = this.deps.now();
-    const fetchingJob: JobRecord = {
-      ...current,
-      state: 'fetching',
-      startedAt: now,
-      updatedAt: now,
-    };
-    const jobs = state.jobs.slice();
-    jobs[index] = fetchingJob;
-    await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
-
+    this.dispatching.add(jobId);
     let response: OffscreenRunResponse;
     try {
       await this.deps.ensureOffscreen();
       response = await this.deps.runOffscreen(fetchingJob);
     } catch (error) {
+      this.dispatching.delete(jobId);
       return this.failStart(jobId, errorMessage(error, DEFAULT_START_ERROR));
     }
+    this.dispatching.delete(jobId);
     if (!response.ok) {
       return this.failStart(jobId, nonEmptyMessage(response.error) ?? DEFAULT_START_ERROR);
     }
-    return { ok: true, job: fetchingJob };
+
+    const latest = (await this.deps.loadState()).jobs.find(job => job.id === jobId);
+    if (latest && isTerminalState(latest.state)) {
+      return {
+        ok: false,
+        code: 'failed',
+        error: latest.error?.message ?? 'The job is no longer running.',
+        job: latest,
+      };
+    }
+    return { ok: true, job: latest ?? fetchingJob };
   }
 
   private async failStart(jobId: string, message: string): Promise<StartJobResponse> {
-    const now = this.deps.now();
-    const failed = await this.mutateJob(jobId, job => ({
-      ...job,
-      state: 'error',
-      error: { code: 'start-failed', message },
-      finishedAt: now,
-      updatedAt: now,
-    }));
-    await this.deps.setBadge('error');
-    await this.closeOffscreenBestEffort();
-    if (!failed) return { ok: false, code: 'failed', error: message };
+    const failed = await this.failJob(jobId, { code: 'start-failed', message }, true);
+    if (!failed) {
+      const current = (await this.deps.loadState()).jobs.find(job => job.id === jobId);
+      return {
+        ok: false,
+        code: 'failed',
+        error: message,
+        ...(current ? { job: current } : {}),
+      };
+    }
     return { ok: false, code: 'failed', error: message, job: failed };
   }
 
-  private async failSave(jobId: string, message: string): Promise<void> {
-    const now = this.deps.now();
-    await this.mutateJob(jobId, job => ({
-      ...job,
-      state: 'error',
-      error: { code: 'save-failed', message },
-      finishedAt: now,
-      updatedAt: now,
-    }));
-    await this.deps.setBadge('error');
-    await this.closeOffscreenBestEffort();
-  }
-
-  private async mutateJob(
+  // Single guarded mutation path: only non-terminal jobs can be updated, and
+  // the load -> mutate -> save cycle is serialized so two transitions cannot
+  // overwrite one another (for example a cancel racing a start failure/result).
+  private async updateJob(
     jobId: string,
-    mutate: (job: JobRecord) => JobRecord,
+    mutate: (job: JobRecord) => JobRecord | null,
   ): Promise<JobRecord | null> {
-    const state = await this.deps.loadState();
-    const index = state.jobs.findIndex(job => job.id === jobId);
-    const current = index === -1 ? undefined : state.jobs[index];
-    if (!current) return null;
-    const updated = mutate(current);
-    const jobs = state.jobs.slice();
-    jobs[index] = updated;
-    await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
-    return updated;
+    return await this.stateGate.run(async () => {
+      const state = await this.deps.loadState();
+      const index = state.jobs.findIndex(job => job.id === jobId);
+      const current = index === -1 ? undefined : state.jobs[index];
+      if (!current || isTerminalState(current.state)) return null;
+      const updated = mutate(current);
+      if (!updated) return null;
+      const jobs = state.jobs.slice();
+      jobs[index] = updated;
+      await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
+      return updated;
+    });
   }
 
   private async closeOffscreenBestEffort(): Promise<void> {
