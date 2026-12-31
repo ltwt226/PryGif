@@ -2,6 +2,10 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Dependabot enabled
+
+- **Dependabot is enabled for the npm dependencies.** `.github/dependabot.yml` checks `package.json`/`package-lock.json` weekly, groups minor and patch version updates into one PR, leaves major updates separate, and uses `chore(deps):` / `chore(deps-dev):` commit and PR titles. GitHub Dependabot alerts and automated security updates are enabled in the repository settings. Reason: keep dependencies current with low PR noise. There is no CI workflow yet, so dependency PRs need local verification (`npm run compile`, `npm test`, `npm run build && npm run verify:manifest`) before merging; auto-merge is not configured.
+
 ## 2026-12-31: New job results replace the previous notification
 
 - **Only the newest terminal job is kept; result notifications no longer stack.** Starting or finishing another grab replaces the previous "Saved to Downloads" / failure / cancelled card. Dismissing the latest result leaves no older notification to dismiss, and an older failure badge cannot resurface. `MAX_TERMINAL_JOBS` drops from 10 to 1: `pruneJobs` and `normalizeState` keep all non-terminal jobs plus only the newest terminal job, so legacy stacks collapse on the next load. Reason: the user reported that after downloading another GIF or video the older card stayed stacked underneath and had to be dismissed individually. No job history UI exists, so keeping older terminal records had no user-facing value. This supersedes the design's recommended "latest 10 terminal jobs" retention; non-terminal jobs are still retained unchanged for queue-readiness.
