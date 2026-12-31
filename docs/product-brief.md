@@ -1,6 +1,6 @@
 # Product brief
 
-> **Later changes (see [decisions.md](decisions.md)):** the original brief below is kept as the starting point. Since v0.3.0, Settings lets the user pick the lossy level (15–30) and a frame-rate cap for each preset; the three presets, fixed resolution caps, and no-size-estimate rules still stand. Popup Appearance and Theme palettes were added in v0.2/v0.3.
+> **Later changes (see [decisions.md](decisions.md)):** the original brief below is kept as the starting point. Since v0.3.0, Settings lets the user pick the lossy level (15–30) and a frame-rate cap for each preset; the three presets, fixed resolution caps, and no-size-estimate rules still stand. Popup Appearance and Theme palettes were added in v0.2/v0.3; v0.4.0 retires the Aubergine palette theme in favor of a dark-only OLED theme and makes Aubergine Neutral the default in both modes (light mode lists Aubergine Neutral and Legacy Slate only).
 
 ## One-liner
 

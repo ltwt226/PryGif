@@ -30,7 +30,7 @@ const EXPECTED_TOKENS = [
   'thumb-bottom',
 ] as const;
 
-const PALETTE_IDS = ['aubergine', 'aubergine-neutral', 'legacy-slate'] as const;
+const PALETTE_IDS = ['oled', 'aubergine-neutral', 'legacy-slate'] as const;
 
 type TokenName = (typeof EXPECTED_TOKENS)[number];
 type PaletteId = (typeof PALETTE_IDS)[number];
@@ -70,13 +70,13 @@ const rawCss = readFileSync(resolve(process.cwd(), 'entrypoints/popup/style.css'
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
 
 function paletteForSelector(selector: string): PaletteId {
-  if (selector.includes("[data-xgif-palette='aubergine-neutral']")) return 'aubergine-neutral';
+  if (selector.includes("[data-xgif-palette='oled']")) return 'oled';
   if (selector.includes("[data-xgif-palette='legacy-slate']")) return 'legacy-slate';
   if (
-    selector === ":root, [data-xgif-palette='aubergine']" ||
-    selector === "[data-xgif-palette='aubergine'], :root"
+    selector === ":root, [data-xgif-palette='aubergine-neutral']" ||
+    selector === "[data-xgif-palette='aubergine-neutral'], :root"
   ) {
-    return 'aubergine';
+    return 'aubergine-neutral';
   }
   throw new Error(`Unrecognized token block selector: ${selector}`);
 }
@@ -173,7 +173,21 @@ describe('popup theme palettes', () => {
     for (const paletteId of PALETTE_IDS) {
       expect(css).toContain(`[data-xgif-palette='${paletteId}']`);
     }
-    expect(css).toMatch(/:root\s*,\s*\[data-xgif-palette='aubergine'\]\s*\{/);
+    expect(css).toMatch(/:root\s*,\s*\[data-xgif-palette='aubergine-neutral'\]\s*\{/);
+    expect(css).not.toMatch(/\[data-xgif-palette='aubergine'\]/);
+  });
+
+  it('uses pure black OLED dark tokens and mirrors Neutral light tokens', () => {
+    const oled = palettes.get('oled')!;
+    const neutral = palettes.get('aubergine-neutral')!;
+
+    expect(oled.bg[1]).toBe('#000000');
+    expect(oled.surface[1]).toBe('#0d0b12');
+    for (const token of EXPECTED_TOKENS) {
+      expect(oled[token][0], `oled light ${token}`).toBe(neutral[token][0]);
+    }
+    expect(oled.bg[1]).not.toBe(neutral.bg[1]);
+    expect(oled.surface[1]).not.toBe(neutral.surface[1]);
   });
 
   it('switches color-scheme for browser, light, and dark modes', () => {
@@ -238,7 +252,7 @@ describe('popup theme palettes', () => {
     PaletteId,
     { minHue: number; maxHue: number; minSaturation: number }
   > = {
-    aubergine: { minHue: 270, maxHue: 340, minSaturation: 0.3 },
+    oled: { minHue: 270, maxHue: 340, minSaturation: 0.3 },
     'aubergine-neutral': { minHue: 270, maxHue: 340, minSaturation: 0.3 },
     'legacy-slate': { minHue: 195, maxHue: 225, minSaturation: 0.5 },
   };

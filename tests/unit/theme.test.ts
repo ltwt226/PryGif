@@ -17,8 +17,10 @@ import {
   normalizeThemePreference,
   readThemePalette,
   readThemePreference,
+  resolveThemePaletteForMode,
   saveThemePalette,
   saveThemePreference,
+  themePalettesForMode,
 } from '../../lib/theme';
 
 afterEach(() => {
@@ -108,77 +110,77 @@ describe('theme preference helpers', () => {
     expect(root.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
     expect(() => applyThemePreference('light', null)).not.toThrow();
   });
-
-  it('initializes the root from the stored preference', () => {
-    expect(initializeTheme()).toBe('browser');
-    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBeNull();
-
-    localStorage.setItem(THEME_STORAGE_KEY, 'light');
-    document.documentElement.setAttribute(THEME_ROOT_ATTRIBUTE, 'dark');
-    expect(initializeTheme()).toBe('light');
-    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('light');
-
-    localStorage.setItem(THEME_STORAGE_KEY, 'browser');
-    document.documentElement.setAttribute(THEME_ROOT_ATTRIBUTE, 'dark');
-    expect(initializeTheme()).toBe('browser');
-    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBeNull();
-  });
 });
 
 describe('theme palette helpers', () => {
-  it('keeps the three catalogued palettes and their labels', () => {
-    expect(THEME_PALETTES).toEqual(['aubergine', 'aubergine-neutral', 'legacy-slate']);
+  it('keeps OLED, Aubergine Neutral (default), and Legacy Slate', () => {
+    expect(THEME_PALETTES).toEqual(['oled', 'aubergine-neutral', 'legacy-slate']);
     expect(THEME_PALETTE_LABELS).toEqual({
-      aubergine: 'Aubergine',
+      oled: 'OLED',
       'aubergine-neutral': 'Aubergine Neutral',
       'legacy-slate': 'Legacy Slate',
     });
-    expect(DEFAULT_THEME_PALETTE).toBe('aubergine');
+    expect(DEFAULT_THEME_PALETTE).toBe('aubergine-neutral');
     expect(PALETTE_STORAGE_KEY).toBe('xgif.palette.v1');
     expect(PALETTE_ROOT_ATTRIBUTE).toBe('data-xgif-palette');
   });
 
-  it('normalizes valid palettes and falls back to aubergine for anything else', () => {
+  it('exposes OLED only in dark mode and resolves light-mode OLED to Aubergine Neutral', () => {
+    expect(themePalettesForMode('dark')).toEqual(['oled', 'aubergine-neutral', 'legacy-slate']);
+    expect(themePalettesForMode('light')).toEqual(['aubergine-neutral', 'legacy-slate']);
+
+    expect(resolveThemePaletteForMode('oled', 'dark')).toBe('oled');
+    expect(resolveThemePaletteForMode('aubergine-neutral', 'dark')).toBe('aubergine-neutral');
+    expect(resolveThemePaletteForMode('legacy-slate', 'dark')).toBe('legacy-slate');
+    expect(resolveThemePaletteForMode('oled', 'light')).toBe('aubergine-neutral');
+    expect(resolveThemePaletteForMode('aubergine-neutral', 'light')).toBe('aubergine-neutral');
+    expect(resolveThemePaletteForMode('legacy-slate', 'light')).toBe('legacy-slate');
+  });
+
+  it('normalizes valid palettes and falls back to Aubergine Neutral for anything else', () => {
     for (const palette of THEME_PALETTES) {
       expect(normalizeThemePalette(palette)).toBe(palette);
     }
-    for (const bad of [undefined, null, '', 'AUBERGINE', 'legacy', 'sepia', 1, {}, []]) {
-      expect(normalizeThemePalette(bad)).toBe('aubergine');
+    for (const bad of [undefined, null, '', 'aubergine', 'AUBERGINE', 'OLED', 'legacy', 'sepia', 1, {}, []]) {
+      expect(normalizeThemePalette(bad)).toBe('aubergine-neutral');
     }
   });
 
-  it('reads aubergine when missing, invalid, unavailable, or throwing', () => {
-    expect(readThemePalette()).toBe('aubergine');
+  it('reads Aubergine Neutral when missing, invalid, unavailable, or throwing', () => {
+    expect(readThemePalette()).toBe('aubergine-neutral');
+
+    localStorage.setItem(PALETTE_STORAGE_KEY, 'oled');
+    expect(readThemePalette()).toBe('oled');
+    expect(readThemePalette(localStorage)).toBe('oled');
 
     localStorage.setItem(PALETTE_STORAGE_KEY, 'legacy-slate');
     expect(readThemePalette()).toBe('legacy-slate');
-    expect(readThemePalette(localStorage)).toBe('legacy-slate');
 
     localStorage.setItem(PALETTE_STORAGE_KEY, 'aubergine-neutral');
     expect(readThemePalette()).toBe('aubergine-neutral');
 
-    for (const invalid of ['sepia', 'Legacy-Slate', '']) {
+    for (const invalid of ['aubergine', 'sepia', 'OLED', '']) {
       localStorage.setItem(PALETTE_STORAGE_KEY, invalid);
-      expect(readThemePalette()).toBe('aubergine');
+      expect(readThemePalette()).toBe('aubergine-neutral');
     }
 
-    expect(readThemePalette(null)).toBe('aubergine');
+    expect(readThemePalette(null)).toBe('aubergine-neutral');
     const throwingStorage = {
       getItem: vi.fn(() => {
         throw new Error('storage blocked');
       }),
     };
-    expect(readThemePalette(throwingStorage)).toBe('aubergine');
+    expect(readThemePalette(throwingStorage)).toBe('aubergine-neutral');
   });
 
-  it('saves non-default palettes, clears the key for aubergine, and swallows storage errors', () => {
-    saveThemePalette('aubergine-neutral');
-    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('aubergine-neutral');
+  it('saves non-default palettes, clears the key for Aubergine Neutral, and swallows storage errors', () => {
+    saveThemePalette('oled');
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('oled');
 
     saveThemePalette('legacy-slate', localStorage);
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('legacy-slate');
 
-    saveThemePalette('aubergine');
+    saveThemePalette('aubergine-neutral');
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBeNull();
 
     expect(() => saveThemePalette('legacy-slate', null)).not.toThrow();
@@ -192,42 +194,49 @@ describe('theme palette helpers', () => {
       }),
     };
     expect(() => saveThemePalette('legacy-slate', throwingStorage)).not.toThrow();
-    expect(() => saveThemePalette('aubergine', throwingStorage)).not.toThrow();
+    expect(() => saveThemePalette('aubergine-neutral', throwingStorage)).not.toThrow();
     expect(throwingStorage.setItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY, 'legacy-slate');
     expect(throwingStorage.removeItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY);
   });
 
-  it('applies non-default palettes and clears the attribute for aubergine', () => {
+  it('always sets the applied palette attribute, including the default', () => {
     applyThemePalette('legacy-slate');
     expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
+
+    applyThemePalette('oled');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('oled');
 
     applyThemePalette('aubergine-neutral');
     expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
 
-    applyThemePalette('aubergine');
-    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBeNull();
+    applyThemePalette('aubergine-neutral');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
 
     const root = document.createElement('div');
-    applyThemePalette('legacy-slate', root);
-    expect(root.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
+    applyThemePalette('oled', root);
+    expect(root.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('oled');
     expect(() => applyThemePalette('aubergine-neutral', null)).not.toThrow();
   });
 
-  it('initializes mode and palette independently', () => {
-    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
-    localStorage.setItem(PALETTE_STORAGE_KEY, 'legacy-slate');
-
-    expect(initializeTheme()).toBe('dark');
-    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
-    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
-
-    localStorage.setItem(THEME_STORAGE_KEY, 'browser');
-    document.documentElement.removeAttribute(PALETTE_ROOT_ATTRIBUTE);
-    localStorage.removeItem(PALETTE_STORAGE_KEY);
-
+  it('initializes the root from stored mode and palette independently', () => {
     expect(initializeTheme()).toBe('browser');
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBeNull();
-    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBeNull();
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
+
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+    localStorage.setItem(PALETTE_STORAGE_KEY, 'scripts');
+    document.documentElement.setAttribute(THEME_ROOT_ATTRIBUTE, 'light');
+    document.documentElement.setAttribute(PALETTE_ROOT_ATTRIBUTE, 'oled');
+    expect(initializeTheme()).toBe('dark');
+    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
+
+    localStorage.setItem(THEME_STORAGE_KEY, 'browser');
+    localStorage.setItem(PALETTE_STORAGE_KEY, 'legacy-slate');
+    document.documentElement.setAttribute(THEME_ROOT_ATTRIBUTE, 'dark');
+    expect(initializeTheme()).toBe('browser');
+    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBeNull();
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
   });
 });
 
@@ -249,50 +258,42 @@ describe('pre-paint theme boot script', () => {
   }
 
   it.each([
-    [{ [THEME_STORAGE_KEY]: 'dark' }, THEME_ROOT_ATTRIBUTE, 'dark'],
-    [{ [THEME_STORAGE_KEY]: 'light' }, THEME_ROOT_ATTRIBUTE, 'light'],
-    [{ [PALETTE_STORAGE_KEY]: 'aubergine-neutral' }, PALETTE_ROOT_ATTRIBUTE, 'aubergine-neutral'],
-    [{ [PALETTE_STORAGE_KEY]: 'legacy-slate' }, PALETTE_ROOT_ATTRIBUTE, 'legacy-slate'],
-  ] as Array<[Record<string, unknown>, string, string]>)(
-    'applies %j before the popup boots',
-    (values, attribute, expected) => {
+    [{}, [[PALETTE_ROOT_ATTRIBUTE, 'aubergine-neutral']]],
+    [{ [THEME_STORAGE_KEY]: 'dark' }, [[THEME_ROOT_ATTRIBUTE, 'dark'], [PALETTE_ROOT_ATTRIBUTE, 'aubergine-neutral']]],
+    [{ [THEME_STORAGE_KEY]: 'light' }, [[THEME_ROOT_ATTRIBUTE, 'light'], [PALETTE_ROOT_ATTRIBUTE, 'aubergine-neutral']]],
+    [{ [PALETTE_STORAGE_KEY]: 'oled' }, [[PALETTE_ROOT_ATTRIBUTE, 'oled']]],
+    [{ [PALETTE_STORAGE_KEY]: 'legacy-slate' }, [[PALETTE_ROOT_ATTRIBUTE, 'legacy-slate']]],
+    [{ [PALETTE_STORAGE_KEY]: 'aubergine-neutral' }, [[PALETTE_ROOT_ATTRIBUTE, 'aubergine-neutral']]],
+    [
+      { [THEME_STORAGE_KEY]: 'dark', [PALETTE_STORAGE_KEY]: 'oled' },
+      [[THEME_ROOT_ATTRIBUTE, 'dark'], [PALETTE_ROOT_ATTRIBUTE, 'oled']],
+    ],
+  ] as Array<[Record<string, unknown>, Array<[string, string]>]>)(
+    'applies stored values %j before the popup boots',
+    (values, expectedCalls) => {
       const calls = runBoot(values);
 
       expect(calls.getItem).toHaveBeenCalledWith(THEME_STORAGE_KEY);
       expect(calls.getItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY);
-      expect(calls.setAttribute).toHaveBeenCalledTimes(1);
-      expect(calls.setAttribute).toHaveBeenCalledWith(attribute, expected);
+      expect(calls.setAttribute.mock.calls).toEqual(expectedCalls);
       expect(calls.removeAttribute).not.toHaveBeenCalled();
     },
   );
 
-  it('applies stored mode and palette together', () => {
-    const calls = runBoot({
-      [THEME_STORAGE_KEY]: 'dark',
-      [PALETTE_STORAGE_KEY]: 'legacy-slate',
-    });
-
-    expect(calls.getItem).toHaveBeenCalledWith(THEME_STORAGE_KEY);
-    expect(calls.getItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY);
-    expect(calls.setAttribute).toHaveBeenCalledTimes(2);
-    expect(calls.setAttribute).toHaveBeenCalledWith(THEME_ROOT_ATTRIBUTE, 'dark');
-    expect(calls.setAttribute).toHaveBeenCalledWith(PALETTE_ROOT_ATTRIBUTE, 'legacy-slate');
-    expect(calls.removeAttribute).not.toHaveBeenCalled();
-  });
-
   it.each([
-    {},
     { [THEME_STORAGE_KEY]: 'browser' },
     { [THEME_STORAGE_KEY]: 'sepia' },
+    { [THEME_STORAGE_KEY]: 'DARK' },
     { [PALETTE_STORAGE_KEY]: 'aubergine' },
     { [PALETTE_STORAGE_KEY]: 'sepia' },
+    { [PALETTE_STORAGE_KEY]: 'OLED' },
     { [THEME_STORAGE_KEY]: 'DARK', [PALETTE_STORAGE_KEY]: 'Legacy-Slate' },
-  ])('leaves the root alone for stored values %j', (values) => {
+  ])('falls back to Aubergine Neutral for invalid stored values %j', (values) => {
     const calls = runBoot(values);
 
     expect(calls.getItem).toHaveBeenCalledWith(THEME_STORAGE_KEY);
     expect(calls.getItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY);
-    expect(calls.setAttribute).not.toHaveBeenCalled();
+    expect(calls.setAttribute.mock.calls).toEqual([[PALETTE_ROOT_ATTRIBUTE, 'aubergine-neutral']]);
     expect(calls.removeAttribute).not.toHaveBeenCalled();
   });
 

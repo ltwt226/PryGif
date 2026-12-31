@@ -5,7 +5,7 @@ import { launchWithExtension } from './helpers';
 
 const THEME_STORAGE_KEY = 'xgif.theme.v1';
 const LIGHT_BG = 'rgb(246, 243, 250)';
-const DARK_BG = 'rgb(16, 13, 22)';
+const DARK_BG = 'rgb(11, 11, 12)';
 
 type AppearanceName = 'Browser' | 'Light' | 'Dark';
 

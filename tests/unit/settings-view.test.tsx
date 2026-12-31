@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsView } from '../../components/popup/SettingsView';
 import { DEFAULT_SETTINGS, FPS_CAP_VALUES, LOSSY_MAX, LOSSY_MIN } from '../../lib/settings';
@@ -21,6 +21,7 @@ const CUSTOM_SETTINGS: ConversionSettings = {
 };
 
 const SAVE_ERROR = 'Could not save settings. Please try again.';
+const OLED_LIGHT_NOTE = 'OLED is available in dark mode.';
 
 function renderSettings(
   overrides: Partial<{
@@ -45,6 +46,45 @@ function themeGroup() {
   return screen.getByRole('radiogroup', { name: 'Theme' });
 }
 
+function themeRadioValues(): Array<string | null> {
+  return within(themeGroup()).getAllByRole('radio').map(radio => radio.getAttribute('value'));
+}
+
+function setPinnedMode(mode: 'light' | 'dark') {
+  document.documentElement.setAttribute(THEME_ROOT_ATTRIBUTE, mode);
+}
+
+function stubMatchMedia(initialMatches: boolean) {
+  let matches = initialMatches;
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const mql = {
+    get matches() {
+      return matches;
+    },
+    media: '(prefers-color-scheme: dark)',
+    onchange: null,
+    addEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (type === 'change') listeners.add(listener);
+    }),
+    removeEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (type === 'change') listeners.delete(listener);
+    }),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  };
+  const matchMedia = vi.fn(() => mql as unknown as MediaQueryList);
+  vi.stubGlobal('matchMedia', matchMedia);
+  return {
+    matchMedia,
+    mql,
+    set(next: boolean) {
+      matches = next;
+      for (const listener of [...listeners]) listener({ matches: next } as MediaQueryListEvent);
+    },
+  };
+}
+
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute(THEME_ROOT_ATTRIBUTE);
@@ -54,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   document.documentElement.removeAttribute(THEME_ROOT_ATTRIBUTE);
   document.documentElement.removeAttribute(PALETTE_ROOT_ATTRIBUTE);
@@ -77,35 +118,61 @@ describe('SettingsView structure and navigation', () => {
   });
 });
 
-describe('SettingsView theme palette', () => {
-  it('lists all palettes as radios with decorative four-swatch previews', () => {
+describe('SettingsView theme palette in dark mode', () => {
+  it('shows all three palettes with Aubergine Neutral selected by default', () => {
+    setPinnedMode('dark');
     const { container } = renderSettings();
     const group = themeGroup();
     const radios = within(group).getAllByRole('radio');
 
-    expect(radios.map(radio => radio.getAttribute('value'))).toEqual([...THEME_PALETTES]);
-    expect(within(group).getByRole('radio', { name: 'Aubergine' })).toBeChecked();
-    expect(within(group).getByRole('radio', { name: 'Aubergine Neutral' })).not.toBeChecked();
+    expect(radios.map(radio => radio.getAttribute('value'))).toEqual([
+      'oled',
+      'aubergine-neutral',
+      'legacy-slate',
+    ]);
+    expect(within(group).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'OLED' })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
 
     const previews = Array.from(container.querySelectorAll<HTMLElement>('.xgif-palette-swatches'));
-    expect(previews.map(preview => preview.getAttribute('data-xgif-palette'))).toEqual([...THEME_PALETTES]);
+    expect(previews.map(preview => preview.getAttribute('data-xgif-palette'))).toEqual([
+      ...THEME_PALETTES,
+    ]);
     for (const preview of previews) {
       expect(preview).toHaveAttribute('aria-hidden', 'true');
       expect(preview.querySelectorAll('.xgif-swatch')).toHaveLength(4);
     }
     expect(screen.getByText('Light/dark mode stays in the header.')).toBeInTheDocument();
+    expect(screen.queryByText(OLED_LIGHT_NOTE)).not.toBeInTheDocument();
   });
 
-  it('reflects a stored palette on mount', () => {
-    saveThemePalette('legacy-slate');
+  it('applies and persists palette changes without touching the header mode preference', () => {
+    setPinnedMode('dark');
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
     renderSettings();
 
+    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'OLED' }));
+    expect(within(themeGroup()).getByRole('radio', { name: 'OLED' })).toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('oled');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('oled');
+    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+
+    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' }));
     expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
-    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine' })).not.toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('legacy-slate');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
+
+    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' }));
+    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBeNull();
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
+    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
   });
 
   it('keeps the applied palette checked after reopening when Web Storage writes fail', () => {
+    setPinnedMode('dark');
     const first = renderSettings();
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
@@ -122,33 +189,125 @@ describe('SettingsView theme palette', () => {
     renderSettings();
 
     expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
-    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine' })).not.toBeChecked();
+    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).not.toBeChecked();
   });
 
-  it('applies and persists palette changes without touching the header mode preference', () => {
-    localStorage.setItem(THEME_STORAGE_KEY, 'dark');
-    document.documentElement.setAttribute(THEME_ROOT_ATTRIBUTE, 'dark');
-    renderSettings();
-
-    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' }));
+  it('keeps default Neutral checked after reopening when removing the stored key fails', () => {
+    setPinnedMode('dark');
+    saveThemePalette('legacy-slate');
+    applyThemePalette('legacy-slate');
+    const first = renderSettings();
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
 
     expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
+    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' }));
+
+    expect(removeItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY);
+    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('legacy-slate');
-    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
-    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+
+    first.unmount();
+    renderSettings();
+
+    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
+  });
+});
+
+describe('SettingsView theme palette in light mode and Browser mode', () => {
+  it('hides OLED in light mode, shows only Neutral and Legacy Slate, and adds the OLED note', () => {
+    setPinnedMode('light');
+    const { container } = renderSettings();
+    const group = themeGroup();
+
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(within(group).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
+    expect(within(group).queryByRole('radio', { name: 'OLED' })).not.toBeInTheDocument();
+    expect(
+      Array.from(container.querySelectorAll<HTMLElement>('.xgif-palette-swatches')).map(preview =>
+        preview.getAttribute('data-xgif-palette'),
+      ),
+    ).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(screen.getByText('Light/dark mode stays in the header.')).toBeInTheDocument();
+    expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
+  });
+
+  it('resolves a stored OLED preference to Aubergine Neutral in light mode', () => {
+    setPinnedMode('light');
+    localStorage.setItem(PALETTE_STORAGE_KEY, 'oled');
+    applyThemePalette('oled');
+    renderSettings();
+
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('oled');
+    expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
+  });
+
+  it('lets light mode choose Legacy Slate or return to the Neutral default', () => {
+    setPinnedMode('light');
+    saveThemePalette('legacy-slate');
+    applyThemePalette('legacy-slate');
+    renderSettings();
+
+    expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
 
     fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' }));
     expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
-    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('aubergine-neutral');
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBeNull();
     expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
 
-    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Aubergine' }));
-    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine' })).toBeChecked();
-    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBeNull();
-    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBeNull();
-    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' }));
+    expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('legacy-slate');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
+  });
+
+  it('follows Browser mode color-scheme changes live', () => {
+    const media = stubMatchMedia(false);
+    renderSettings();
+
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
+    expect(media.matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
+
+    act(() => {
+      media.set(true);
+    });
+
+    expect(themeRadioValues()).toEqual(['oled', 'aubergine-neutral', 'legacy-slate']);
+    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(screen.queryByText(OLED_LIGHT_NOTE)).not.toBeInTheDocument();
+
+    act(() => {
+      media.set(false);
+    });
+
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
+  });
+
+  it('updates the visible palettes when the header mode attribute changes while open', async () => {
+    setPinnedMode('light');
+    renderSettings();
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+
+    act(() => {
+      setPinnedMode('dark');
+    });
+    await waitFor(() =>
+      expect(themeRadioValues()).toEqual(['oled', 'aubergine-neutral', 'legacy-slate']),
+    );
+
+    act(() => {
+      setPinnedMode('light');
+    });
+    await waitFor(() => expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']));
   });
 });
 
@@ -234,22 +393,24 @@ describe('SettingsView frame-rate caps', () => {
 });
 
 describe('SettingsView restore defaults', () => {
-  it('resets palette and conversion settings while leaving header mode untouched', () => {
+  it('resets palette to the Neutral default and conversion settings while leaving header mode untouched', () => {
+    setPinnedMode('dark');
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
-    document.documentElement.setAttribute(THEME_ROOT_ATTRIBUTE, 'dark');
-    applyThemePalette('aubergine-neutral');
-    saveThemePalette('aubergine-neutral');
+    applyThemePalette('legacy-slate');
+    saveThemePalette('legacy-slate');
     const { onChangeSettings } = renderSettings({ settings: CUSTOM_SETTINGS });
 
+    expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));
 
     expect(onChangeSettings).toHaveBeenCalledTimes(1);
     expect(onChangeSettings).toHaveBeenCalledWith(DEFAULT_SETTINGS);
-    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine' })).toBeChecked();
+    expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    expect(within(themeGroup()).getByRole('radio', { name: 'OLED' })).not.toBeChecked();
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBeNull();
-    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBeNull();
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
-    expect(THEME_PALETTE_LABELS[THEME_PALETTES[0]]).toBe('Aubergine');
+    expect(THEME_PALETTE_LABELS.oled).toBe('OLED');
   });
 });

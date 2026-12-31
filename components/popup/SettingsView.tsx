@@ -9,12 +9,14 @@ import {
 import {
   DEFAULT_THEME_PALETTE,
   PALETTE_ROOT_ATTRIBUTE,
-  THEME_PALETTES,
   THEME_PALETTE_LABELS,
   applyThemePalette,
   normalizeThemePalette,
   readThemePalette,
+  resolveThemePaletteForMode,
   saveThemePalette,
+  themePalettesForMode,
+  useEffectiveThemeMode,
   type ThemePalette,
 } from '../../lib/theme';
 import type { ConversionSettings, PresetId } from '../../lib/types';
@@ -55,7 +57,10 @@ export function SettingsView({
   onBack,
 }: SettingsViewProps) {
   const baseId = useId();
+  const effectiveMode = useEffectiveThemeMode();
   const [palette, setPalette] = useState<ThemePalette>(() => readInitialPalette());
+  const availablePalettes = themePalettesForMode(effectiveMode);
+  const selectedPalette = resolveThemePaletteForMode(palette, effectiveMode);
 
   const titleId = `${baseId}-title`;
   const themeLabelId = `${baseId}-theme`;
@@ -129,8 +134,8 @@ export function SettingsView({
           Theme
         </h3>
         <div className="xgif-palette-options" role="radiogroup" aria-labelledby={themeLabelId}>
-          {THEME_PALETTES.map(id => {
-            const selected = palette === id;
+          {availablePalettes.map(id => {
+            const selected = selectedPalette === id;
             return (
               <label key={id} className={`xgif-palette-option${selected ? ' is-selected' : ''}`}>
                 <input
@@ -156,6 +161,9 @@ export function SettingsView({
           })}
         </div>
         <p className="xgif-settings-note">Light/dark mode stays in the header.</p>
+        {effectiveMode === 'light' ? (
+          <p className="xgif-settings-note">OLED is available in dark mode.</p>
+        ) : null}
       </section>
 
       <section className="xgif-settings-section" aria-labelledby={optimizationLabelId}>
