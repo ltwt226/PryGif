@@ -9,6 +9,17 @@ export interface PresetDef {
   maxFps: number | null;
 }
 
+export interface ConversionSettings {
+  lossy: number;
+  fpsCaps: Record<PresetId, number | null>;
+}
+
+export interface ConversionSnapshot {
+  maxShortSide: number;
+  maxFps: number | null;
+  lossy: number;
+}
+
 export interface MediaVariant {
   url: string;
   bitrate: number;
@@ -55,6 +66,8 @@ export interface JobRecord {
   schemaVersion: 1;
   statusId: string;
   preset: PresetId;
+  /** Resolved conversion values captured when the job is created; absent on legacy records. */
+  conversion?: ConversionSnapshot;
   media: MediaItem;
   state: JobState;
   createdAt: number;

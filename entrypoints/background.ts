@@ -17,6 +17,7 @@ import {
   type CoordinatorDeps,
 } from '../lib/jobs/coordinator';
 import { loadState, saveState } from '../lib/jobs/state';
+import { loadSettings, resolveJobConversion, saveSettings } from '../lib/settings';
 import type { OffscreenProbe, OffscreenRunResponse, OffscreenStatus } from '../lib/messages';
 import type { JobRecord } from '../lib/types';
 
@@ -114,7 +115,7 @@ async function runOffscreen(job: JobRecord): Promise<OffscreenRunResponse> {
       type: 'XGIF_OFFSCREEN_RUN',
       jobId: job.id,
       media: job.media,
-      preset: job.preset,
+      conversion: resolveJobConversion(job),
     });
     if (isOffscreenRunResponse(response)) return response;
     return { ok: false, error: DEFAULT_START_ERROR };
@@ -157,6 +158,8 @@ export default defineBackground(() => {
   const deps: CoordinatorDeps = {
     loadState,
     saveState,
+    loadSettings,
+    saveSettings,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
     ensureOffscreen,

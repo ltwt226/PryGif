@@ -6,7 +6,8 @@ import type {
   PipelineResult,
 } from '../../lib/messages';
 import { createDefaultState } from '../../lib/jobs/state';
-import type { JobRecord, JobState, MediaItem, PersistedState } from '../../lib/types';
+import { DEFAULT_SETTINGS } from '../../lib/settings';
+import type { ConversionSettings, JobRecord, JobState, MediaItem, PersistedState } from '../../lib/types';
 
 const FIXED_NOW = new Date(2026, 11, 31, 14, 5, 32).getTime();
 const FIXED_FILENAME = 'xgif-2026-12-31_14-05-32.gif';
@@ -89,6 +90,7 @@ async function until(predicate: () => boolean): Promise<void> {
 function createHarness(initial: PersistedState = createDefaultState()) {
   let stored: PersistedState = structuredClone(initial);
   const saved: PersistedState[] = [];
+  let settings: ConversionSettings = structuredClone(DEFAULT_SETTINGS);
   let clock = FIXED_NOW;
   let idCounter = 0;
 
@@ -97,6 +99,10 @@ function createHarness(initial: PersistedState = createDefaultState()) {
     saveState: vi.fn(async (state: PersistedState) => {
       saved.push(state);
       stored = state;
+    }),
+    loadSettings: vi.fn(async () => structuredClone(settings)),
+    saveSettings: vi.fn(async (next: ConversionSettings) => {
+      settings = structuredClone(next);
     }),
     now: vi.fn(() => clock),
     newId: vi.fn(() => `job-${(idCounter += 1)}`),

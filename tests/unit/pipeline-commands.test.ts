@@ -28,8 +28,22 @@ describe('buildFfmpegPasses', () => {
 });
 
 describe('buildGifsicleCommand', () => {
-  it('runs a single -O2 --lossy=30 pass', () => {
+  it('runs a single -O2 --lossy=30 pass by default', () => {
     expect(buildGifsicleCommand('in.gif', '/out/out.gif')).toEqual(['-O2 --lossy=30 in.gif -o /out/out.gif']);
     expect(buildGifsicleCommand('in.gif', '/out/out.gif')[0]).not.toMatch(/-O3|lossy=(?!30)/);
+  });
+
+  it('uses the chosen lossy level within the allowed range', () => {
+    for (const lossy of [15, 22, 30]) {
+      expect(buildGifsicleCommand('in.gif', '/out/out.gif', lossy)).toEqual([
+        `-O2 --lossy=${lossy} in.gif -o /out/out.gif`,
+      ]);
+    }
+  });
+
+  it('rejects lossy values outside the allowed integer range', () => {
+    for (const bad of [14, 31, 22.5, Number.NaN, Number.POSITIVE_INFINITY, '22' as never]) {
+      expect(() => buildGifsicleCommand('in.gif', '/out/out.gif', bad)).toThrow();
+    }
   });
 });

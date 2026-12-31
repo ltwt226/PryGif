@@ -219,10 +219,22 @@ test('saves a looping GIF, reports busy while active, and records the download',
     const page = await openBridge(context, extensionId);
     const startedAt = Date.now();
 
+    const customSettings = {
+      lossy: 24,
+      fpsCaps: { 'match-source': null, balanced: 12, compact: 15 },
+    };
+    const savedSettings = await bridgeSend<SimpleResponse>(page, {
+      type: 'XGIF_SET_SETTINGS',
+      settings: customSettings,
+    });
+    expect(savedSettings).toEqual({ ok: true });
+
     const first = await startSampleJob(page, 'compact');
     expect(first.ok, `start failed: ${JSON.stringify(first)}`).toBe(true);
     if (!first.ok) throw new Error(`start failed: ${JSON.stringify(first)}`);
     const jobId = first.job.id;
+    const expectedConversion = { maxShortSide: 480, maxFps: 15, lossy: 24 };
+    expect(first.job.conversion).toEqual(expectedConversion);
     expect(first.job.filename).toMatch(GIF_FILENAME_PATTERN);
 
     const second = await startSampleJob(page, 'compact', '987654321');
@@ -241,6 +253,7 @@ test('saves a looping GIF, reports busy while active, and records the download',
     });
 
     expect(done.state).toBe('done');
+    expect(done.conversion).toEqual(expectedConversion);
     expect(done.result).toBeDefined();
     expect(done.result!.bytes).toBeGreaterThan(0);
     expect(done.result!.outputWidth).toBe(640);

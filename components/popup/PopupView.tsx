@@ -12,6 +12,7 @@ import {
 import { JobCard } from './JobCard';
 import { MediaPicker } from './MediaPicker';
 import { PresetSelector } from './PresetSelector';
+import { SettingsView } from './SettingsView';
 import { ThemeToggle } from './ThemeToggle';
 import './popup.css';
 
@@ -86,7 +87,11 @@ export function PopupView({ view, actions }: PopupViewProps) {
             selectedIndex={view.selectedMediaIndex}
             onSelect={actions.onSelectMedia}
           />
-          <PresetSelector preset={view.preset} onSelect={actions.onSelectPreset} />
+          <PresetSelector
+            preset={view.preset}
+            fpsCaps={view.settings.fpsCaps}
+            onSelect={actions.onSelectPreset}
+          />
           {showLongWarning && selectedDuration !== null ? (
             <p id={warningId} className="xgif-warning" role="note">
               This clip is {selectedDuration} long. The GIF will be very large, and conversion may be slow or
@@ -122,22 +127,60 @@ export function PopupView({ view, actions }: PopupViewProps) {
           {version ? <span className="xgif-version">v{version}</span> : null}
         </div>
         <span className="xgif-badge">local only</span>
-        <ThemeToggle />
+        <div className="xgif-header-actions">
+          <ThemeToggle />
+          <button
+            type="button"
+            className={`xgif-settings-button${view.settingsOpen ? ' is-open' : ''}`}
+            aria-label="Settings"
+            title="Settings"
+            aria-pressed={view.settingsOpen}
+            onClick={view.settingsOpen ? actions.onCloseSettings : actions.onOpenSettings}
+          >
+            <svg
+              className="xgif-settings-icon"
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
       </header>
-      {page.supported ? (
+      {page.supported && !view.settingsOpen ? (
         <p className="xgif-post">
           <span className="xgif-handle">@{page.handle}</span>
           <span className="xgif-status">status {page.statusId}</span>
         </p>
       ) : null}
       <main className="xgif-main">
-        {content}
-        {view.actionError ? (
-          <p className="xgif-action-error" role="alert">
-            {view.actionError}
-          </p>
-        ) : null}
-        {job ? <JobCard job={job} actions={actions} /> : null}
+        {view.settingsOpen ? (
+          <SettingsView
+            settings={view.settings}
+            error={view.settingsError ?? null}
+            onChangeSettings={actions.onChangeSettings}
+            onBack={actions.onCloseSettings}
+          />
+        ) : (
+          <>
+            {content}
+            {view.actionError ? (
+              <p className="xgif-action-error" role="alert">
+                {view.actionError}
+              </p>
+            ) : null}
+            {job ? <JobCard job={job} actions={actions} /> : null}
+          </>
+        )}
       </main>
     </div>
   );

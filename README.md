@@ -6,7 +6,7 @@ A simple way to grab a video or GIF from an X post while browsing in Brave, and 
 
 ## Status
 
-v1 is implemented as a pure Brave extension built with TypeScript, WXT, and React, converting locally with FFmpeg.wasm (two-pass palette) and gifsicle.wasm in an offscreen document. v0.2 adds a light/dark popup theme that follows Brave by default; v0.2.4 uses the Aubergine palette with a Berry warning, an icon-only monitor/sun/moon theme toggle, and a centered `LOCAL ONLY` header badge. Automated checks pass: TypeScript compile, the Vitest unit suite, the production build with manifest guard, and the Playwright e2e suite against the installed Brave.
+v1 is implemented as a pure Brave extension built with TypeScript, WXT, and React, converting locally with FFmpeg.wasm (two-pass palette) and gifsicle.wasm in an offscreen document. v0.2 added light/dark popup appearance that follows Brave by default (Aubergine palette, Berry warning, icon-only monitor/sun/moon Appearance toggle, centered `LOCAL ONLY` header badge). **v0.3.0 adds an in-popup Settings screen** behind a header gear: pick one of three theme palettes, set the gifsicle lossy level (15–30), and set the frame-rate cap for each quality preset. Automated checks pass: TypeScript compile, the Vitest unit suite, the production build with manifest guard, and the Playwright e2e suite against the installed Brave.
 
 **Manual smoke in real, logged-in Brave:** after loading the production build in their logged-in Brave, the user tried it and reported it working (informal pass; not every edge case on the full checklist—multi-media picker, >60 s warning, every preset, cancel, etc.—was individually confirmed by hand). Automated unit/e2e tests cover the underlying logic and flows; see `docs/decisions.md`.
 
@@ -16,9 +16,9 @@ Scroll X, open the post with a video or GIF, click XGif in the toolbar, confirm,
 
 - Videos download at the highest available quality and convert to GIFs.
 - X "GIF" posts, which are really silent looping videos, also come out as true `.gif` files.
-- Three quality presets in the popup: Match source (default, capped at 1080p), Balanced, and Compact. The popup remembers your last choice.
-- Light and dark popup themes in the Aubergine palette, with a purple-plum selection accent and a Berry warning. The header has the title on the left, `LOCAL ONLY` centered, and icon-only theme controls on the right — monitor (Browser theme, follows Brave live by default), sun (Light theme), moon (Dark theme) — with tooltips. Your explicit choice is remembered.
-- Every finished GIF gets one light, automatic optimization pass. The earlier ~8 MB size target is deferred for now.
+- Three quality presets in the popup: Match source (default, capped at 1080p), Balanced (≤720p), and Compact (≤480p). Settings lets you lower the frame-rate cap for each preset (Source or 30/24/20/15/12/10/8 fps; defaults Source / 15 / 15). The popup remembers your last preset choice.
+- Light and dark **Appearance** in the header: icon-only monitor (Browser, follows Brave live by default), sun (Light), and moon (Dark), with tooltips; explicit choices are remembered. A gear beside them opens **Settings**, where you pick a **Theme** palette — Aubergine (default, purple-plum accent, Berry warning), Aubergine Neutral (dark neutral-black background), or Legacy Slate (pre-overhaul look). Palette and light/dark mode work independently, and palettes show live swatches.
+- Every finished GIF gets one automatic gifsicle optimization pass. Settings sets the lossy level from 15 to 30 (default 30; higher is smaller with more visible compression). The earlier ~8 MB size target is deferred for now.
 - The finished GIF lands in Brave's Downloads folder as `xgif-YYYY-MM-DD_HH-MM-SS.gif`.
 - The popup shows progress and the result; closing it doesn't cancel the job.
 - No separate tabs, no pasting links, no manual uploads.
@@ -39,7 +39,7 @@ npm.cmd run fixtures:e2e     # cache the e2e sample MP4 (one-time download)
 npm.cmd run test:e2e         # e2e build + Playwright against installed Brave
 ```
 
-To try the production build in Brave: run `npm run build`, then `npm run verify:manifest`, open `brave://extensions`, turn on Developer mode, and load `.output/chrome-mv3` unpacked. The current version (`0.2.4` now) is shown both on `brave://extensions` and in the popup header (`v0.2.4`). Version lives only in `package.json`; bump it with `npm.cmd version patch --no-git-tag-version` (or `minor`/`major`), rebuild, and reload the extension.
+To try the production build in Brave: run `npm run build`, then `npm run verify:manifest`, open `brave://extensions`, turn on Developer mode, and load `.output/chrome-mv3` unpacked. The current version (`0.3.0` now) is shown both on `brave://extensions` and in the popup header (`v0.3.0`). Version lives only in `package.json`; bump it with `npm.cmd version patch --no-git-tag-version` (or `minor`/`major`), rebuild, and reload the extension.
 
 `npm run test:e2e` writes an E2E variant into `.output/chrome-mv3` (adds `http://127.0.0.1/*` host access and a test bridge page); run `npm run build && npm run verify:manifest` afterward so the production build is what remains there. `public/ffmpeg/` and `public/gifsicle-worker.js` are generated, gitignored engine assets copied during the build (`npm run prepare:assets`).
 
@@ -49,7 +49,8 @@ To try the production build in Brave: run `npm run build`, then `npm run verify:
 - [Design](docs/superpowers/specs/2026-12-31-xgif-design.md): the approved technical design for XGif.
 - [Implementation plan](docs/superpowers/plans/2026-12-31-xgif-implementation.md): task-by-task build plan for v1.
 - [Popup theme design](docs/superpowers/specs/2026-12-31-popup-theme-design.md) and [plan](docs/superpowers/plans/2026-12-31-popup-theme.md): the light/dark theme behavior and build steps.
-- [Theme catalog](docs/themes.md): documented palettes for future selectable themes — current Aubergine, an Aubergine Neutral carbon copy with a neutral black dark background, and the pre-overhaul Legacy Slate theme.
+- [Settings design](docs/superpowers/specs/2026-12-31-settings-design.md) and [plan](docs/superpowers/plans/2026-12-31-settings.md): the in-popup Settings screen, theme palettes, lossy level, per-preset FPS caps, and per-job conversion snapshots.
+- [Theme catalog](docs/themes.md): the three shipped selectable palettes — Aubergine (default), Aubergine Neutral (neutral-black background copy), and Legacy Slate (pre-overhaul).
 - [Decisions](docs/decisions.md): choices made so far, as the project takes shape.
 - [Agent notes](AGENTS.md): project layout, commands, and guardrails for AI coding agents working in this repo.
 - [Agent handbook](docs/agent.md): detailed engineering decisions, architecture contracts, pipeline/test landmines, and known debt.

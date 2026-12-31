@@ -26,8 +26,14 @@ import {
   type PopupPage,
   type PopupViewModel,
 } from '../../lib/popup/view';
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_STORAGE_KEY,
+  loadSettings,
+  normalizeStoredSettings,
+} from '../../lib/settings';
 import { parsePostUrl } from '../../lib/site';
-import type { PersistedState, PresetId } from '../../lib/types';
+import type { ConversionSettings, PersistedState, PresetId } from '../../lib/types';
 
 const RECONCILE_INTERVAL_MS = 3000;
 const MAX_ERROR_DETAIL_LENGTH = 160;
@@ -35,6 +41,7 @@ const MAX_ERROR_DETAIL_LENGTH = 160;
 const READ_FAILURE_MESSAGE = "XGif couldn't read this page. Reload the post once, then try again.";
 const START_FAILURE_MESSAGE = 'Could not start.';
 const ACTION_FAILURE_MESSAGE = 'Something went wrong. Please try again.';
+const SETTINGS_SAVE_ERROR = 'Could not save settings. Please try again.';
 
 const EXTRACT_STATUSES: ReadonlySet<string> = new Set<ExtractStatus>([
   'found',
@@ -111,11 +118,15 @@ export default function App() {
   const [persisted, setPersisted] = useState<PersistedState>(createDefaultState);
   // Local optimistic preset choice until storage confirms it (or the request fails).
   const [presetChoice, setPresetChoice] = useState<PresetId | null>(null);
+  const [settings, setSettings] = useState<ConversionSettings>(DEFAULT_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
   const mountedRef = useRef(true);
   const startingRef = useRef(false);
+  const settingsRequestRef = useRef(0);
   const pendingActionsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -127,21 +138,28 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    let storageChanged = false;
+    let stateChanged = false;
+    let settingsChanged = false;
 
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown }>,
       areaName: string,
     ) => {
       if (areaName !== 'local') return;
-      const change = changes[STATE_STORAGE_KEY];
-      if (!change) return;
-      storageChanged = true;
-      const next = normalizeState(change.newValue);
-      setPersisted(next);
-      setPresetChoice(current =>
-        current !== null && current === next.lastPreset ? null : current,
-      );
+      const stateChange = changes[STATE_STORAGE_KEY];
+      if (stateChange) {
+        stateChanged = true;
+        const next = normalizeState(stateChange.newValue);
+        setPersisted(next);
+        setPresetChoice(current =>
+          current !== null && current === next.lastPreset ? null : current,
+        );
+      }
+      const settingsChange = changes[SETTINGS_STORAGE_KEY];
+      if (settingsChange) {
+        settingsChanged = true;
+        setSettings(normalizeStoredSettings(settingsChange.newValue));
+      }
     };
 
     browser.storage.onChanged.addListener(handleStorageChange);
@@ -171,8 +189,19 @@ export default function App() {
       if (cancelled) return;
 
       // A storage event that arrived while reading state is already newer.
-      if (stored !== null && !storageChanged) {
+      if (stored !== null && !stateChanged) {
         setPersisted(stored);
+      }
+
+      let storedSettings: ConversionSettings = DEFAULT_SETTINGS;
+      try {
+        storedSettings = await loadSettings();
+      } catch {
+        storedSettings = DEFAULT_SETTINGS;
+      }
+      if (cancelled) return;
+      if (!settingsChanged) {
+        setSettings(storedSettings);
       }
 
       if (post === null || tabId === null) {
@@ -264,6 +293,47 @@ export default function App() {
     })();
   };
 
+  const handleOpenSettings = () => {
+    setSettingsError(null);
+    setSettingsOpen(true);
+  };
+
+  const handleCloseSettings = () => {
+    setSettingsError(null);
+    setSettingsOpen(false);
+  };
+
+  const handleChangeSettings = (next: ConversionSettings) => {
+    const requestId = settingsRequestRef.current + 1;
+    settingsRequestRef.current = requestId;
+    setSettings(next);
+    setSettingsError(null);
+    void (async () => {
+      let ok = false;
+      try {
+        const response: unknown = await browser.runtime.sendMessage({
+          type: 'XGIF_SET_SETTINGS',
+          settings: next,
+        } satisfies PopupToBackground);
+        ok = isRecord(response) && response.ok === true;
+      } catch {
+        ok = false;
+      }
+      // Only the latest request may roll the UI back; older failures are stale.
+      if (!mountedRef.current || requestId !== settingsRequestRef.current || ok) return;
+
+      let stored: ConversionSettings = DEFAULT_SETTINGS;
+      try {
+        stored = await loadSettings();
+      } catch {
+        stored = DEFAULT_SETTINGS;
+      }
+      if (!mountedRef.current || requestId !== settingsRequestRef.current) return;
+      setSettings(stored);
+      setSettingsError(SETTINGS_SAVE_ERROR);
+    })();
+  };
+
   const handleGrab = () => {
     if (page === null || !page.supported || startingRef.current) return;
     if (displayJob !== null && isNonTerminal(displayJob.state)) return;
@@ -315,6 +385,9 @@ export default function App() {
   const actions: PopupActions = {
     onSelectMedia: handleSelectMedia,
     onSelectPreset: handleSelectPreset,
+    onOpenSettings: handleOpenSettings,
+    onCloseSettings: handleCloseSettings,
+    onChangeSettings: handleChangeSettings,
     onGrab: handleGrab,
     onCancel: jobId =>
       sendJobAction(`cancel:${jobId}`, { type: 'XGIF_CANCEL_JOB', jobId }, ACTION_FAILURE_MESSAGE),
@@ -335,6 +408,9 @@ export default function App() {
     extraction,
     selectedMediaIndex,
     preset,
+    settings,
+    settingsOpen,
+    settingsError,
     job: displayJob,
     version: getExtensionVersion(),
     actionError,

@@ -1,6 +1,17 @@
 :root {
   color-scheme: light dark;
+}
 
+:root[data-xgif-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-xgif-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root,
+[data-xgif-palette='aubergine'] {
   --xgif-bg: light-dark(#f6f3fa, #100d16);
   --xgif-surface: light-dark(#ffffff, #181420);
   --xgif-ink: light-dark(#1a1524, #ece8f5);
@@ -28,12 +39,60 @@
   --xgif-thumb-bottom: light-dark(#ddd6e8, #1f1929);
 }
 
-:root[data-xgif-theme='light'] {
-  color-scheme: light;
+[data-xgif-palette='aubergine-neutral'] {
+  --xgif-bg: light-dark(#f6f3fa, #0b0b0c);
+  --xgif-surface: light-dark(#ffffff, #181420);
+  --xgif-ink: light-dark(#1a1524, #ece8f5);
+  --xgif-muted: light-dark(#5d5470, #a79fb9);
+  --xgif-line: light-dark(#ded7ea, #2f283c);
+  --xgif-line-strong: light-dark(#b9afcf, #6a5d83);
+  --xgif-accent: light-dark(#74358f, #a67cc0);
+  --xgif-accent-soft: light-dark(#f1e8f8, #2a1d3a);
+  --xgif-warning-bg: light-dark(#fbe9f3, #2e172a);
+  --xgif-warning-line: light-dark(#b85e99, #b2639a);
+  --xgif-warning-ink: light-dark(#5a2148, #f3c8e3);
+  --xgif-error-ink: light-dark(#a1261b, #ffb4ab);
+  --xgif-error-bg: light-dark(#fdecea, #351c1c);
+  --xgif-error-line: light-dark(#e3a29a, #97483f);
+  --xgif-success-ink: light-dark(#0a6b38, #6fdc9d);
+  --xgif-disabled-bg: light-dark(#e3dced, #241f2f);
+  --xgif-disabled-ink: light-dark(#5d5470, #958da7);
+  --xgif-primary-bg: light-dark(#1a1524, #ece8f5);
+  --xgif-primary-ink: light-dark(#ffffff, #100d16);
+  --xgif-primary-hover-bg: light-dark(#2b2239, #d5cfe2);
+  --xgif-primary-active-bg: light-dark(#100b18, #beb7ce);
+  --xgif-secondary-hover-bg: light-dark(#efebf5, #211c2b);
+  --xgif-thumb-bg: light-dark(#e6e0ef, #241e30);
+  --xgif-thumb-top: light-dark(#ede8f4, #2b2438);
+  --xgif-thumb-bottom: light-dark(#ddd6e8, #1f1929);
 }
 
-:root[data-xgif-theme='dark'] {
-  color-scheme: dark;
+[data-xgif-palette='legacy-slate'] {
+  --xgif-bg: light-dark(#f6f7f8, #0f1419);
+  --xgif-surface: light-dark(#ffffff, #171e25);
+  --xgif-ink: light-dark(#0f1419, #e8eef3);
+  --xgif-muted: light-dark(#536471, #a2b0bc);
+  --xgif-line: light-dark(#d5dde2, #2f3b46);
+  --xgif-line-strong: light-dark(#b9c4cc, #5a6c7c);
+  --xgif-accent: light-dark(#872e78, #e39cd3);
+  --xgif-accent-soft: light-dark(#faebf6, #351d30);
+  --xgif-warning-bg: light-dark(#fff6db, #30260f);
+  --xgif-warning-line: light-dark(#d99a00, #c08a22);
+  --xgif-warning-ink: light-dark(#5c3d00, #ffd88a);
+  --xgif-error-ink: light-dark(#a1261b, #ffb4ab);
+  --xgif-error-bg: light-dark(#fdecea, #351c1a);
+  --xgif-error-line: light-dark(#e3a29a, #9a4a40);
+  --xgif-success-ink: light-dark(#0a6b38, #6fdc9d);
+  --xgif-disabled-bg: light-dark(#dde3e7, #252e37);
+  --xgif-disabled-ink: light-dark(#536471, #9aa8b5);
+  --xgif-primary-bg: light-dark(#0f1419, #e8eef3);
+  --xgif-primary-ink: light-dark(#ffffff, #0f1419);
+  --xgif-primary-hover-bg: light-dark(#232c35, #d3dde6);
+  --xgif-primary-active-bg: light-dark(#000000, #bcc9d4);
+  --xgif-secondary-hover-bg: light-dark(#eef1f3, #212c36);
+  --xgif-thumb-bg: light-dark(#e3e8ec, #232e38);
+  --xgif-thumb-top: light-dark(#e8ecef, #2a343d);
+  --xgif-thumb-bottom: light-dark(#dbe1e6, #222b33);
 }
 
 html,

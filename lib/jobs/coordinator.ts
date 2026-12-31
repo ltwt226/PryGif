@@ -9,8 +9,14 @@ import {
   type StartJobResponse,
 } from '../messages';
 import { isPresetId } from '../presets';
+import {
+  createConversionSnapshot,
+  isValidConversionSettings,
+  normalizeSettings,
+} from '../settings';
 import { isAllowedSourceUrl } from '../site';
 import type {
+  ConversionSettings,
   JobError,
   JobRecord,
   JobResult,
@@ -37,6 +43,8 @@ interface SaveFlowOutcome {
 export interface CoordinatorDeps {
   loadState(): Promise<PersistedState>;
   saveState(state: PersistedState): Promise<void>;
+  loadSettings(): Promise<ConversionSettings>;
+  saveSettings(settings: ConversionSettings): Promise<void>;
   now(): number;
   newId(): string;
   ensureOffscreen(): Promise<void>;
@@ -63,6 +71,7 @@ const SAVE_INTERRUPTED_MESSAGE = 'Save was interrupted; try again';
 const INTERRUPTED_MESSAGE = 'The GIF was interrupted. Please try again.';
 const SHOW_NO_DOWNLOAD_ERROR = 'This GIF has no saved download to show.';
 const SHOW_FAILED_ERROR = 'Could not show the GIF in its folder.';
+const SETTINGS_INVALID_ERROR = 'The settings are invalid.';
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.trim().length > 0) return error.message;
@@ -355,6 +364,23 @@ export class JobCoordinator {
     return { ok: true };
   }
 
+  async setSettings(settings: unknown): Promise<SimpleResponse> {
+    if (!isValidConversionSettings(settings)) {
+      return { ok: false, error: SETTINGS_INVALID_ERROR };
+    }
+    const canonical: ConversionSettings = {
+      lossy: settings.lossy,
+      fpsCaps: { ...settings.fpsCaps },
+    };
+    await this.stateGate.run(async () => {
+      await this.deps.saveSettings({
+        lossy: canonical.lossy,
+        fpsCaps: { ...canonical.fpsCaps },
+      });
+    });
+    return { ok: true };
+  }
+
   async startJob(input: {
     statusId: string;
     preset: PresetId;
@@ -379,10 +405,12 @@ export class JobCoordinator {
         }
 
         const now = this.deps.now();
+        const settings = normalizeSettings(await this.deps.loadSettings());
         const job = createJobRecord({
           id: this.deps.newId(),
           statusId: input.statusId,
           preset: input.preset,
+          conversion: createConversionSnapshot(input.preset, settings),
           media: input.media,
           filename: formatGifFilename(new Date(now)),
           now,

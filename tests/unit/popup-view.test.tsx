@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PopupView } from '../../components/popup/PopupView';
 import type { ExtractionViewState, PopupActions, PopupPage, PopupViewModel } from '../../lib/popup/view';
-import type { JobRecord, JobState, MediaItem, PresetId } from '../../lib/types';
+import { DEFAULT_SETTINGS } from '../../lib/settings';
+import type { ConversionSettings, JobRecord, JobState, MediaItem, PresetId } from '../../lib/types';
 
 afterEach(cleanup);
 
@@ -68,6 +69,9 @@ function makeView(overrides: Partial<PopupViewModel> = {}): PopupViewModel {
     extraction: readyFound(),
     selectedMediaIndex: 0,
     preset: 'match-source',
+    settings: DEFAULT_SETTINGS,
+    settingsOpen: false,
+    settingsError: null,
     job: null,
     actionError: null,
     starting: false,
@@ -95,6 +99,9 @@ function makeActions() {
   return {
     onSelectMedia: vi.fn<(index: number) => void>(),
     onSelectPreset: vi.fn<(preset: PresetId) => void>(),
+    onOpenSettings: vi.fn<() => void>(),
+    onCloseSettings: vi.fn<() => void>(),
+    onChangeSettings: vi.fn<(settings: ConversionSettings) => void>(),
     onGrab: vi.fn<() => void>(),
     onCancel: vi.fn<(jobId: string) => void>(),
     onDismiss: vi.fn<(jobId: string) => void>(),
@@ -117,10 +124,67 @@ describe('PopupView header', () => {
     expect(screen.getByText('v1.2.3')).toBeInTheDocument();
   });
 
-  it('shows the theme control in the header', () => {
+  it('shows the appearance control and Settings gear in the header', () => {
     renderView();
 
+    expect(screen.getByRole('radiogroup', { name: 'Appearance' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('PopupView settings screen', () => {
+  it('keeps Settings reachable on unsupported pages and opens via onOpenSettings', () => {
+    const actions = makeActions();
+    renderView({ page: { supported: false }, extraction: { phase: 'loading' } }, actions);
+    const gear = screen.getByRole('button', { name: 'Settings' });
+
+    expect(screen.getByText('Open a focused X post first.')).toBeInTheDocument();
+    fireEvent.click(gear);
+
+    expect(actions.onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(actions.onCloseSettings).not.toHaveBeenCalled();
+  });
+
+  it('replaces the post summary, grab controls, and job card while open and closes from gear or Back', () => {
+    const actions = makeActions();
+    renderView({ settingsOpen: true, job: makeJob('optimizing') }, actions);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
+    expect(screen.queryByText('@liyohehe')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Quality' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Current job' })).not.toBeInTheDocument();
+
+    const gear = screen.getByRole('button', { name: 'Settings' });
+    expect(gear).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(gear);
+    expect(actions.onCloseSettings).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(actions.onCloseSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows only the settings error inside Settings', () => {
+    renderView({
+      settingsOpen: true,
+      settingsError: 'Could not save settings. Please try again.',
+      actionError: 'Could not start the conversion.',
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save settings. Please try again.');
+    expect(screen.queryByText('Could not start the conversion.')).not.toBeInTheDocument();
+  });
+
+  it('uses the configured fps caps in the Quality hints', () => {
+    renderView({
+      settings: { lossy: 22, fpsCaps: { 'match-source': 24, balanced: null, compact: 8 } },
+    });
+    const group = screen.getByRole('radiogroup', { name: 'Quality' });
+
+    expect(within(group).getByText('≤1080p · ≤24 fps')).toBeInTheDocument();
+    expect(within(group).getByText('source fps · ≤720p short side')).toBeInTheDocument();
+    expect(within(group).getByText('≤480p · ≤8 fps')).toBeInTheDocument();
   });
 });
 

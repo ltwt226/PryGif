@@ -10,6 +10,7 @@ import type {
   OffscreenStatus,
   PipelineResult,
 } from '../../lib/messages';
+import type { ConversionSnapshot } from '../../lib/types';
 import { EXTENSION_DIST, launchWithExtension } from './helpers';
 
 interface BridgeError {
@@ -40,6 +41,7 @@ declare global {
 
 const FIXTURE_PATH = path.resolve('tests/fixtures/.cache/sample-360.mp4');
 const BAD_VIDEO_BYTES = Buffer.alloc(100, 0x21);
+const COMPACT_CONVERSION: ConversionSnapshot = { maxShortSide: 480, maxFps: 15, lossy: 30 };
 
 let server: Server | undefined;
 let origin = '';
@@ -199,13 +201,13 @@ async function withOffscreenBridge(run: (page: Page) => Promise<void>): Promise<
 async function sendRun(
   page: Page,
   jobId: string,
-  preset: string,
+  conversion: ConversionSnapshot,
   videoUrl: string,
 ): Promise<OffscreenRunResponse> {
   return await bridgeSend<OffscreenRunResponse>(page, {
     type: 'XGIF_OFFSCREEN_RUN',
     jobId,
-    preset,
+    conversion,
     media: {
       kind: 'video',
       variants: [{ url: videoUrl, bitrate: 0, contentType: 'video/mp4' }],
@@ -267,14 +269,14 @@ async function waitForJobSettlement(
   );
 }
 
-test('converts a local MP4 into an optimized looping GIF with the compact preset', async () => {
+test('converts a local MP4 into an optimized looping GIF with an explicit conversion snapshot', async () => {
   requireFixture();
   requireE2eBuild();
 
   const jobId = 'e2e-1';
   await withOffscreenBridge(async (page) => {
     const startedAt = Date.now();
-    const response = await sendRun(page, jobId, 'compact', `${origin}/sample-360.mp4`);
+    const response = await sendRun(page, jobId, COMPACT_CONVERSION, `${origin}/sample-360.mp4`);
     expect(response).toEqual({ ok: true });
 
     const settlement = await waitForJobSettlement(page, jobId, 120_000);
@@ -353,7 +355,7 @@ test('retains an offscreen error for reconcile and runs cleanly on a fresh docum
 
   const jobId = 'e2e-bad-1';
   await withOffscreenBridge(async (page) => {
-    const response = await sendRun(page, jobId, 'compact', `${origin}/bad.mp4`);
+    const response = await sendRun(page, jobId, COMPACT_CONVERSION, `${origin}/bad.mp4`);
     expect(response).toEqual({ ok: true });
 
     const settlement = await waitForJobSettlement(page, jobId, 30_000);
@@ -397,7 +399,7 @@ test('retains an offscreen error for reconcile and runs cleanly on a fresh docum
     await createOffscreenDocument(page);
 
     const secondJobId = 'e2e-bad-2';
-    const secondResponse = await sendRun(page, secondJobId, 'compact', `${origin}/bad.mp4`);
+    const secondResponse = await sendRun(page, secondJobId, COMPACT_CONVERSION, `${origin}/bad.mp4`);
     expect(secondResponse).toEqual({ ok: true });
     const second = await waitForJobSettlement(page, secondJobId, 30_000);
     expect(second.error?.jobId).toBe(secondJobId);
