@@ -115,6 +115,7 @@ function validateStartInput(input: { statusId: string; preset: PresetId; media: 
 export class JobCoordinator {
   private readonly deps: CoordinatorDeps;
   private readonly savesInFlight = new Set<string>();
+  private startGate: Promise<void> = Promise.resolve();
 
   constructor(deps: CoordinatorDeps) {
     this.deps = deps;
@@ -147,30 +148,44 @@ export class JobCoordinator {
       return { ok: false, code: 'invalid', error: validationError };
     }
 
-    const state = await this.deps.loadState();
-    const active = getActiveJob(state.jobs);
-    if (active) {
-      return { ok: false, code: 'busy', job: active, error: BUSY_MESSAGE };
-    }
-
-    const now = this.deps.now();
-    const job = createJobRecord({
-      id: this.deps.newId(),
-      statusId: input.statusId,
-      preset: input.preset,
-      media: input.media,
-      filename: formatGifFilename(new Date(now)),
-      now,
+    // Serialize the whole start operation (state check, creation, dispatch) so
+    // concurrent start messages cannot both observe an idle queue and create
+    // two non-terminal jobs. Later callers wait, then observe the active job.
+    const previous = this.startGate;
+    let release!: () => void;
+    this.startGate = new Promise<void>(resolve => {
+      release = resolve;
     });
-    const createdState: PersistedState = { ...state, jobs: pruneJobs([job, ...state.jobs]) };
-    await this.deps.saveState(createdState);
-    await this.deps.setBadge('busy');
+    try {
+      await previous;
 
-    const next = pickNextQueuedJob(createdState.jobs);
-    if (!next) {
-      return { ok: false, code: 'failed', error: 'No queued job was found to start.' };
+      const state = await this.deps.loadState();
+      const active = getActiveJob(state.jobs);
+      if (active) {
+        return { ok: false, code: 'busy', job: active, error: BUSY_MESSAGE };
+      }
+
+      const now = this.deps.now();
+      const job = createJobRecord({
+        id: this.deps.newId(),
+        statusId: input.statusId,
+        preset: input.preset,
+        media: input.media,
+        filename: formatGifFilename(new Date(now)),
+        now,
+      });
+      const createdState: PersistedState = { ...state, jobs: pruneJobs([job, ...state.jobs]) };
+      await this.deps.saveState(createdState);
+      await this.deps.setBadge('busy');
+
+      const next = pickNextQueuedJob(createdState.jobs);
+      if (!next) {
+        return { ok: false, code: 'failed', error: 'No queued job was found to start.' };
+      }
+      return await this.dispatchJob(next.id);
+    } finally {
+      release();
     }
-    return this.dispatchJob(next.id);
   }
 
   async handleProgress(jobId: string, phase: OffscreenPhase): Promise<void> {

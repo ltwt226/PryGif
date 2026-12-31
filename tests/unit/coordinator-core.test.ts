@@ -508,6 +508,51 @@ describe('startJob', () => {
       ['job-1', 'error'],
     ]);
   });
+
+  it('serializes concurrent same-tick start calls so only one job is created', async () => {
+    const h = createHarness();
+    const baseLoad = h.mocks.loadState.getMockImplementation()!;
+    const baseSave = h.mocks.saveState.getMockImplementation()!;
+    h.mocks.loadState.mockImplementation(async () => {
+      await Promise.resolve();
+      return baseLoad();
+    });
+    h.mocks.saveState.mockImplementation(async state => {
+      await Promise.resolve();
+      return baseSave(state);
+    });
+
+    const responses = await Promise.all([
+      h.coordinator.startJob({ statusId: '111', preset: 'match-source', media: MEDIA }),
+      h.coordinator.startJob({ statusId: '222', preset: 'compact', media: GIF_MEDIA }),
+    ]);
+
+    const okResponses = responses.filter(response => response.ok);
+    const busyResponses = responses.filter(response => !response.ok && response.code === 'busy');
+    expect(okResponses).toHaveLength(1);
+    expect(busyResponses).toHaveLength(1);
+    const okResponse = okResponses[0];
+    const busyResponse = busyResponses[0];
+    if (!okResponse?.ok) throw new Error('Expected one ok response');
+    if (!busyResponse || busyResponse.ok || busyResponse.code !== 'busy') {
+      throw new Error('Expected one busy response');
+    }
+
+    expect(busyResponse.job.id).toBe(okResponse.job.id);
+    expect(busyResponse.job).toEqual(okResponse.job);
+    expect(busyResponse.error.length).toBeGreaterThan(0);
+    expect(h.mocks.newId).toHaveBeenCalledTimes(1);
+    expect(h.mocks.ensureOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.mocks.startDownload).not.toHaveBeenCalled();
+    expect(h.saved).toHaveLength(2);
+    expect(h.saved[0]?.jobs).toHaveLength(1);
+    expect(h.saved[1]?.jobs).toHaveLength(1);
+    expect(h.lastSaved().jobs).toHaveLength(1);
+    expect(h.lastSaved().jobs[0]).toEqual(okResponse.job);
+    expect(h.stored.jobs).toHaveLength(1);
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+  });
 });
 
 describe('setPreset', () => {
