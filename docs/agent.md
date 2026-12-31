@@ -2,7 +2,7 @@
 
 Detailed engineering notes for AI agents and developers working on XGif. Keep this practical: what is settled, how the pieces fit, where the sharp edges are, and how to verify a change.
 
-- **Last updated:** 2026-12-31 (reflects `main` after `af42a7b`: v1 complete, private GitHub repo + handbook in place)
+- **Last updated:** 2026-12-31 (reflects popup theme feature, v0.2.0: v1 complete plus Browser/Light/Dark popup theme)
 - **Repository:** <https://github.com/ltwt226/XGif> (private; local `origin`, `main` tracks `origin/main`)
 - **Read first:** [AGENTS.md](../AGENTS.md) (operating guardrails), [docs/decisions.md](decisions.md) (authoritative decision log), and the [approved design](superpowers/specs/2026-12-31-xgif-design.md).
 - **Authority:** current user instruction > `docs/decisions.md` / approved design > this handbook > the implementation plan. If code and this file disagree, check the decision log; update both when a real choice changes.
@@ -10,9 +10,10 @@ Detailed engineering notes for AI agents and developers working on XGif. Keep th
 ## 1. Current state
 
 - **v1 implementation is complete** on `main` (merged via PR [#1](https://github.com/ltwt226/XGif/pull/1), merge commit `ef5d93d`).
-- **Automated checks on final tree:** TypeScript compile clean; Vitest **18 files / 298 tests**; production build + manifest guard pass; Playwright **9/9** (3 extraction, 2 pipeline, 4 job-flow) against installed Brave.
-- **Version:** `package.json` is the sole source (`0.1.1` currently); WXT writes it into the built manifest and the popup header shows `v<version>`.
-- **Manual smoke:** the user loaded the production build in logged-in Brave, tried it briefly, and reported it working. This was an **informal pass** — the full edge-case checklist (multi-media picker, >60 s warning, every preset, cancel, Show in folder, dismiss, etc.) was not individually hand-confirmed. Automated tests cover the logic and e2e flows.
+- **Popup theme added in v0.2.0:** light/dark appearance with Browser (default, follows Brave live), Light, and Dark choices in the popup header; the explicit choice is remembered in popup-local Web Storage. See the decision log entry dated 2026-12-31 and `docs/superpowers/specs/2026-12-31-popup-theme-design.md`.
+- **Automated checks on final tree:** TypeScript compile clean; Vitest **21 files / 340 tests**; production build + manifest guard pass; Playwright **10/10** (3 extraction, 2 pipeline, 4 job-flow, 1 popup theme) against installed Brave.
+- **Version:** `package.json` is the sole source (`0.2.0` currently); WXT writes it into the built manifest and the popup header shows `v<version>`.
+- **Manual smoke:** the user loaded the production build in logged-in Brave, tried it briefly, and reported v1 working. This was an **informal pass** — the full edge-case checklist (multi-media picker, >60 s warning, every preset, cancel, Show in folder, dismiss, etc.) was not individually hand-confirmed. The new popup theme has automated Brave e2e coverage only (including computed palette, persistence, focus, and width); manual smoke of the theme with full popup content in the user's logged-in Brave is still pending.
 - **Not published** to any extension store and no remote service exists. The repo is private; treat sharing/publishing as a new decision.
 - **The old `xgif-v1` branch/worktree may still exist locally** and is already merged into `main`. Do not base new work on it; work from up-to-date `main`.
 
@@ -35,6 +36,7 @@ These are product/architecture commitments; changing any of them requires a new 
 | Saving | Auto-save only the finished `.gif` to Brave's Downloads folder as `xgif-YYYY-MM-DD_HH-MM-SS.gif` (local 24h time). `saveAs: false`, `conflictAction: "uniquify"`. No subfolder, source video, or sidecar files. |
 | Versioning | `package.json` is the only version source; WXT derives `manifest.version` from it (never hardcode in `wxt.config.ts`). The popup header shows `v<version>` from `runtime.getManifest()`. Patch bump for fixes, minor for new features; `verify:manifest` asserts manifest matches `package.json`. |
 | Feedback | Popup: `Converting…` → `Optimizing…` → `Saved to Downloads` + filename + actual size + `Show in folder`; stays until dismissed, and a new grab replaces it (no stacked notifications). No fake percentages or system notifications. Toolbar badge shows busy/done/failed/idle. Closing popup does not cancel. |
+| Theme | Header native radio group `Browser / Light / Dark`. Default and missing/invalid value = `Browser`, following Brave's UI theme live via `prefers-color-scheme`. Light/Dark pin the palette; Browser returns to live following. Preference is popup-local Web Storage `xgif.theme.v1` (narrow exception to background-owned persistence; synchronous pre-paint read via `public/theme-boot.js`). CSS tokens use `light-dark()` + `color-scheme`; light values unchanged; no new permissions or job/background changes. |
 | Jobs | One active grab at a time; no queue UI/batch/shortcut in v1, but tracking is queue-friendly. Cancel allowed while queued/fetching/converting/optimizing (closes offscreen, shows `Stopped`, saves nothing); refused once `saving`. Long clips (>60 s known duration) warn with `Grab anyway`; never silently truncate. |
 | Scope limits | X only; not a downloader for other sites, not a media library/history UI, no paid APIs or hosted backend. |
 
@@ -50,8 +52,8 @@ X page (x.com / twitter.com, four origins incl. www.)
     ping/query/late-arrival bridge via window.postMessage; answers popup requests
 
 Extension
-  Popup (React)         entrypoints/popup/App.tsx
-    → lib/popup/view.ts, components/popup/*, lib/site.ts, lib/jobs/state.ts
+  Popup (React)         entrypoints/popup/App.tsx (boot: lib/theme.ts + public/theme-boot.js)
+    → lib/popup/view.ts, components/popup/* (incl. ThemeToggle), lib/site.ts, lib/jobs/state.ts
   Background (MV3 SW)   entrypoints/background.ts (thin) → lib/background/controller.ts
     → lib/jobs/coordinator.ts + lib/jobs/state.ts + lib/background/chrome.ts
   Offscreen document    entrypoints/offscreen/main.ts → run-job.ts
@@ -67,6 +69,7 @@ Extension
 - `lib/extraction/`: cache/normalizer (`cache.ts`), page instrumentation (`page-hook.ts`), relay state machine (`relay.ts`), protocol constants.
 - `lib/media.ts`: sanitizer for untrusted `MediaItem`s from page/hook results; applied in relay and popup.
 - `lib/jobs/state.ts`: persisted `PersistedState` under single key `xgif.state.v1`; validators, pruning (newest terminal + non-terminals), queue-safe active/display selectors.
+- `lib/theme.ts` + `public/theme-boot.js` + `components/popup/ThemeToggle.tsx`: popup theme preference (`xgif.theme.v1` in popup-local Web Storage, values `browser | light | dark`), root attribute `data-xgif-theme` (absent in Browser mode), synchronous startup application. `theme-boot.js` duplicates the key/attribute on purpose so it runs before the bundle; `tests/unit/theme.test.ts` executes it against the TypeScript constants to catch drift. Theme tokens live at `:root` in `entrypoints/popup/style.css`; `popup.css` must use tokens, not hard-coded colors.
 - `lib/jobs/coordinator.ts`: queue-ready job lifecycle, gates (`startGate`/`stateGate`/`reconcileGate`), stale-offscreen cleanup, reconcile, cancel/dismiss/show; the most subtle file in the repo.
 - `lib/background/controller.ts` / `chrome.ts`: testable message routing/sender checks and Chrome dep implementations (offscreen create/close/status, downloads, badge, retries).
 - `lib/pipeline/commands.ts`, `probe.ts`, `source.ts`, `ffmpeg-loader.ts`: exact CLI args, log parser, best-variant/probe helpers, reloadable FFmpeg loader.
@@ -126,9 +129,9 @@ Extension
   - Pipeline/job-flow tests serve the fixture over `127.0.0.1:0`; E2E mode adds localhost host access + source exception compile-time only.
   - Playwright intercepts extension downloads and rewrites stored paths to artifact GUID names; product code must stay unchanged (`filename` passed to `downloads.download`, `savedName = basename(item.filename)`). Tests assert the timestamp name on `job.filename` and validate bytes from the `downloads.search` path. Do not "fix" product code for Playwright's artifact naming.
   - `npm.cmd run test:e2e` on Windows may print a wrapper exit 1 due to a Node color-warning stderr line even when Playwright reports all passed — check the Playwright summary and `error` field before assuming failure.
-  - Current e2e counts: 9 total — `extraction.spec.ts` 3, `pipeline.spec.ts` 2, `job-flow.spec.ts` 4 (including error retention/startup and START_JOB failure).
-- **Unit tests:** WXT `WxtVitest()` + `fakeBrowser` (import from `wxt/testing/fake-browser`), jsdom + Testing Library. `coordinator-core.test.ts` and `coordinator-recovery.test.ts` use cloned persisted-state harnesses to catch in-place mutation regressions; `background-controller.test.ts`/`background-chrome.test.ts` cover ordering/sender/retry/download/badge. Keep tests real and pristine (no console noise); don't weaken assertions.
-- **Manual smoke (real logged-in Brave):** load `.output/chrome-mv3` unpacked via `brave://extensions` → developer mode → Load unpacked; reload already-open X pages once so content scripts attach. Checklist: X GIF post → true GIF; regular video → highest variant; presets + persistence; close popup mid-job/reopen; Cancel then new grab; multi-media picker; photos-only no-media; feed/profile/search scope notice; >60 s warning + Grab anyway; Show in folder; Dismiss. Current status is only the user's informal brief try — re-run the full checklist before claiming full manual validation.
+  - Current e2e counts: 10 total — `extraction.spec.ts` 3, `pipeline.spec.ts` 2, `job-flow.spec.ts` 4 (including error retention/startup and START_JOB failure), `theme.spec.ts` 1 (opens the built `popup.html` in Brave: Browser follows `emulateMedia`, Light/Dark persist across reloads, 380px header fit, keyboard focus outline, boot script availability).
+- **Unit tests:** 21 files / 340 tests. WXT `WxtVitest()` + `fakeBrowser` (import from `wxt/testing/fake-browser`), jsdom + Testing Library. Theme coverage: `theme.test.ts` (helpers + boot script), `theme-toggle.test.tsx` (radio behavior, storage failures), `theme-palette.test.ts` (parses `light-dark()` tokens from `style.css` and asserts WCAG contrast). `coordinator-core.test.ts` and `coordinator-recovery.test.ts` use cloned persisted-state harnesses to catch in-place mutation regressions; `background-controller.test.ts`/`background-chrome.test.ts` cover ordering/sender/retry/download/badge. Keep tests real and pristine (no console noise); don't weaken assertions.
+- **Manual smoke (real logged-in Brave):** load `.output/chrome-mv3` unpacked via `brave://extensions` → developer mode → Load unpacked; reload already-open X pages once so content scripts attach. Checklist: X GIF post → true GIF; regular video → highest variant; presets + persistence; close popup mid-job/reopen; Cancel then new grab; multi-media picker; photos-only no-media; feed/profile/search scope notice; >60 s warning + Grab anyway; Show in folder; Dismiss; popup theme toggle (Browser follows Brave, Light/Dark persist, readable on every popup state including job cards and errors). Current status is only the user's informal brief try for v1 and automated Brave e2e for the theme — re-run the full checklist before claiming full manual validation.
 
 ## 8. Known debt, deferred work, and non-goals
 
@@ -152,7 +155,7 @@ Extension
 ## 9. Working agreements for changes
 
 1. **Check decisions first.** If a requested change conflicts with §2/`docs/decisions.md`, surface it and record a new decision instead of silently changing behavior. Product copy in `components/popup/*` is pinned by tests — update tests and the design/decisions if copy must change.
-2. **Keep process boundaries intact.** MAIN-world hook has no extension APIs; popup never writes storage; background owns state/downloads/badge; offscreen owns transformation; no remote code/workers. If adding a cross-context field, update `lib/messages.ts` (and offscreen status validation in `lib/background/chrome.ts`) plus tests.
+2. **Keep process boundaries intact.** MAIN-world hook has no extension APIs; popup never writes job state or `browser.storage` (its one exception is the popup-only theme key `xgif.theme.v1` in popup-local Web Storage); background owns job state/downloads/badge; offscreen owns transformation; no remote code/workers. If adding a cross-context field, update `lib/messages.ts` (and offscreen status validation in `lib/background/chrome.ts`) plus tests.
 3. **Preserve invariants when editing the coordinator/offscreen.** See §4 and §6; add a regression test for every race/error-ordering fix. Terminal states stay terminal; saving jobs are protected; generic `interrupted` must never mask a retained specific offscreen error.
 4. **Verify before claiming done:** run compile, unit tests, production build + manifest guard, e2e (fixture cached), then production build + guard again; leave `.output` as production. Changes to extraction should include real-Brave manual smoke when possible.
 5. **Repo hygiene:** don't commit `node_modules/`, `.output/`, `.wxt/`, `test-results/`, `public/ffmpeg/`, `public/gifsicle-worker.js`, `tests/fixtures/.cache/`, `.superpowers/`, `.worktrees/`. Do not commit downloaded GIFs or user data. Keep throwaway experiments out of the repo unless promoted via a decision.
@@ -166,6 +169,7 @@ Extension
 | A product behavior or default | `docs/decisions.md` (new entry first); approved design if it changes architecture | Affected code, unit + e2e tests, manual smoke, handbook §2/§7 |
 | Conversion commands, presets, scaling, probe | `lib/presets.ts`, `lib/pipeline/commands.ts`, `lib/pipeline/source.ts`, `entrypoints/offscreen/run-job.ts` | `tests/unit/presets.test.ts`, `pipeline-commands.test.ts`, `pipeline-source.test.ts`, `ffmpeg-loader.test.ts`; `tests/e2e/pipeline.spec.ts`; handbook §6 |
 | Popup copy, states, actions | `components/popup/*`, `lib/popup/view.ts`, `entrypoints/popup/App.tsx` | `tests/unit/popup-view.test.tsx`, `popup-format.test.ts`, `popup-app.test.tsx`; design copy if product-facing; manual popup check |
+| Popup theme, palette, tokens | `lib/theme.ts`, `public/theme-boot.js`, `entrypoints/popup/index.html`, `entrypoints/popup/style.css`, `components/popup/ThemeToggle.tsx`, `components/popup/popup.css` | `tests/unit/theme.test.ts`, `theme-toggle.test.tsx`, `theme-palette.test.ts`; `tests/e2e/theme.spec.ts`; decisions + theme design; compile/unit/e2e + production build/manifest guard; keep hard-coded colors out of `popup.css` |
 | X extraction / media parsing | `lib/extraction/cache.ts`, `page-hook.ts`, `relay.ts`, `protocol.ts`, `lib/media.ts` | `tests/unit/extraction-*`, `tests/e2e/extraction.spec.ts`; real logged-in X smoke (X changes without notice) |
 | Job lifecycle, recovery, saves, cancel | `lib/jobs/coordinator.ts`, `lib/jobs/state.ts`, `lib/messages.ts`, `lib/background/*` | `coordinator-core.test.ts`, `coordinator-recovery.test.ts`, `background-controller.test.ts`, `background-chrome.test.ts`, `tests/e2e/job-flow.spec.ts`; add a regression test for every race/error-ordering fix |
 | Manifest, permissions, CSP, E2E mode | `wxt.config.ts`, `scripts/verify-manifest.mjs`, `scripts/prepare-e2e-build.mjs` | `npm run build && npm run verify:manifest`; confirm production has no localhost/bridge/E2E flag; rerun e2e; record a decision for privacy/user-visible changes |

@@ -116,6 +116,12 @@ describe('PopupView header', () => {
     expect(screen.getByRole('heading', { name: 'XGif' })).toBeInTheDocument();
     expect(screen.getByText('v1.2.3')).toBeInTheDocument();
   });
+
+  it('shows the theme control in the header', () => {
+    renderView();
+
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
+  });
 });
 
 describe('PopupView page and extraction states', () => {

@@ -1,22 +1,4 @@
 .xgif-popup {
-  --xgif-bg: #f6f7f8;
-  --xgif-surface: #ffffff;
-  --xgif-ink: #0f1419;
-  --xgif-muted: #536471;
-  --xgif-line: #d5dde2;
-  --xgif-line-strong: #b9c4cc;
-  --xgif-accent: #0b63ce;
-  --xgif-accent-soft: #e8f1fd;
-  --xgif-warning-bg: #fff6db;
-  --xgif-warning-line: #d99a00;
-  --xgif-warning-ink: #5c3d00;
-  --xgif-error-ink: #a1261b;
-  --xgif-error-bg: #fdecea;
-  --xgif-error-line: #e3a29a;
-  --xgif-success-ink: #0a6b38;
-  --xgif-disabled-bg: #dde3e7;
-  --xgif-disabled-ink: #536471;
-
   box-sizing: border-box;
   width: 380px;
   max-width: 100%;
@@ -42,11 +24,19 @@
 
 .xgif-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--xgif-line);
+}
+
+.xgif-header-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
 }
 
 .xgif-heading {
@@ -81,6 +71,61 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.xgif-theme {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--xgif-line);
+  border-radius: 7px;
+  background: var(--xgif-surface);
+}
+
+.xgif-theme-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--xgif-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.xgif-theme-option input[type='radio'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .xgif-theme-option:not(.is-selected):hover {
+    background: var(--xgif-secondary-hover-bg);
+    color: var(--xgif-ink);
+  }
+}
+
+.xgif-theme-option.is-selected {
+  background: var(--xgif-primary-bg);
+  color: var(--xgif-primary-ink);
+}
+
+.xgif-theme-option:has(input:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--xgif-accent);
+  outline-offset: 2px;
 }
 
 .xgif-post {
@@ -201,13 +246,13 @@
   height: 44px;
   border: 1px solid var(--xgif-line);
   border-radius: 5px;
-  background: #e3e8ec;
+  background: var(--xgif-thumb-bg);
   object-fit: cover;
 }
 
 .xgif-thumb-placeholder {
   display: inline-block;
-  background: linear-gradient(135deg, #e8ecef 0%, #dbe1e6 100%);
+  background: linear-gradient(135deg, var(--xgif-thumb-top) 0%, var(--xgif-thumb-bottom) 100%);
 }
 
 .xgif-media-label {
@@ -276,21 +321,21 @@
 }
 
 .xgif-button-primary {
-  border-color: var(--xgif-ink);
-  background: var(--xgif-ink);
-  color: #ffffff;
+  border-color: var(--xgif-primary-bg);
+  background: var(--xgif-primary-bg);
+  color: var(--xgif-primary-ink);
 }
 
 @media (hover: hover) {
   .xgif-button-primary:hover:not(:disabled) {
-    border-color: #232c35;
-    background: #232c35;
+    border-color: var(--xgif-primary-hover-bg);
+    background: var(--xgif-primary-hover-bg);
   }
 }
 
 .xgif-button-primary:active:not(:disabled) {
-  border-color: #000000;
-  background: #000000;
+  border-color: var(--xgif-primary-active-bg);
+  background: var(--xgif-primary-active-bg);
 }
 
 .xgif-button-primary:disabled {
@@ -308,7 +353,7 @@
 
 @media (hover: hover) {
   .xgif-button-secondary:hover:not(:disabled) {
-    background: #eef1f3;
+    background: var(--xgif-secondary-hover-bg);
   }
 }
 

@@ -2,6 +2,14 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Popup theme — Browser default, remembered Light/Dark overrides (0.2.0)
+
+- **Default: Browser.** With no stored theme preference (fresh install, existing installs, missing/invalid value), the popup uses Browser mode and follows Brave's UI light/dark theme live through `prefers-color-scheme` — not a one-time snapshot.
+- **Header control: Browser / Light / Dark.** A compact segmented native radio group in the popup header sits beside the `LOCAL ONLY` badge. Light and Dark pin the palette; Browser returns to following Brave live. The label `Browser` names the browser-theme option directly.
+- **Preference lives in popup-local Web Storage (`xgif.theme.v1`) as a deliberate narrow exception to background-owned storage.** Theme is a popup-only UI preference and must be read synchronously; a blocking local `public/theme-boot.js` plus `initializeTheme()` applies an explicit override before React renders so the wrong palette does not flash. If Web Storage is unavailable, the popup still follows Brave and changes theme for the current session; clearing Web Storage resets the choice to Browser. Job/preset state (`xgif.state.v1`), background, offscreen, permissions, and CSP are untouched.
+- **Dark palette is a semantic token remap with measured contrast.** Tokens moved to `:root` in `entrypoints/popup/style.css`, each declared once as `light-dark(light, dark)`. `color-scheme: light dark` lets Browser mode follow the browser; explicit `data-xgif-theme="light" | "dark"` sets `color-scheme` to override it without duplicating the palette. Light values are unchanged; dark remaps surfaces, borders, inks, accent/focus, warning/error/success, disabled, thumbnails, and primary/secondary buttons. Unit tests enforce text contrast ≥ 4.5:1 and accent/focus contrast ≥ 3:1 in both themes (dark strong borders ≥ 3:1 as well). `components/popup/ThemeToggle.tsx` owns the header control.
+- **Version bumped 0.1.1 → 0.2.0** (minor, new feature). Automated verification: compile clean; 21 unit files / 340 tests; 10 Playwright e2e tests against installed Brave (including a popup theme test covering live Browser following, Light/Dark persistence, reloads, 380px fit, and keyboard focus); production build + manifest guard pass. Manual smoke in the user's logged-in Brave of the new popup theme with full popup content is still pending.
+
 ## 2026-12-31: Version single source in package.json, shown in the popup (0.1.1)
 
 - **Version lives only in `package.json`.** WXT derives the built manifest `version` from it; the hardcoded `version` in `wxt.config.ts` was removed so the two cannot drift. `npm run verify:manifest` fails if the built manifest version does not match `package.json`.
