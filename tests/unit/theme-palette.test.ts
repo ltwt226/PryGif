@@ -228,20 +228,40 @@ describe('popup theme palettes', () => {
     },
   );
 
-  it.each(PALETTE_IDS)('%s keeps its accent in the purple/plum hue family', paletteId => {
+  it('restores the Legacy Slate blue accent pair from v0.2.0', () => {
+    const palette = palettes.get('legacy-slate')!;
+    expect(palette.accent).toEqual(['#0b63ce', '#6cb6ff']);
+    expect(palette['accent-soft']).toEqual(['#e8f1fd', '#15283d']);
+  });
+
+  const accentHueGuards: Record<
+    PaletteId,
+    { minHue: number; maxHue: number; minSaturation: number }
+  > = {
+    aubergine: { minHue: 270, maxHue: 340, minSaturation: 0.3 },
+    'aubergine-neutral': { minHue: 270, maxHue: 340, minSaturation: 0.3 },
+    'legacy-slate': { minHue: 195, maxHue: 225, minSaturation: 0.5 },
+  };
+
+  it.each(PALETTE_IDS)('%s keeps its accent within its documented hue family', paletteId => {
     const palette = palettes.get(paletteId)!;
+    const guard = accentHueGuards[paletteId];
     for (const [themeIndex, theme] of [
       [0, 'light'],
       [1, 'dark'],
     ] as const) {
       const accent = palette.accent[themeIndex];
       const { hue, saturation } = hueSaturation(accent);
-      expect(hue, `${paletteId} ${theme} accent (${accent}) hue`).toBeGreaterThanOrEqual(270);
-      expect(hue, `${paletteId} ${theme} accent (${accent}) hue`).toBeLessThanOrEqual(340);
+      expect(hue, `${paletteId} ${theme} accent (${accent}) hue`).toBeGreaterThanOrEqual(
+        guard.minHue,
+      );
+      expect(hue, `${paletteId} ${theme} accent (${accent}) hue`).toBeLessThanOrEqual(
+        guard.maxHue,
+      );
       expect(
         saturation,
         `${paletteId} ${theme} accent (${accent}) saturation`,
-      ).toBeGreaterThanOrEqual(0.3);
+      ).toBeGreaterThanOrEqual(guard.minSaturation);
     }
   });
 });

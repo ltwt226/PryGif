@@ -105,15 +105,22 @@ test('settings change theme palette, lossy level, and fps caps and persist', asy
         Object.fromEntries(
           Array.from(document.querySelectorAll('.xgif-palette-option'), option => {
             const name = option.querySelector('.xgif-palette-name')?.textContent ?? '';
-            const swatch = option.querySelector('.xgif-swatch-bg');
-            return [name, swatch ? getComputedStyle(swatch).backgroundColor : null];
+            const background = option.querySelector('.xgif-swatch-bg');
+            const accent = option.querySelector('.xgif-swatch-accent');
+            return [
+              name,
+              {
+                background: background ? getComputedStyle(background).backgroundColor : null,
+                accent: accent ? getComputedStyle(accent).backgroundColor : null,
+              },
+            ];
           }),
         ),
       ),
     ).toEqual({
-      Aubergine: AUBERGINE_DARK_BG,
-      'Aubergine Neutral': NEUTRAL_DARK_BG,
-      'Legacy Slate': LEGACY_DARK_BG,
+      Aubergine: { background: AUBERGINE_DARK_BG, accent: 'rgb(166, 124, 192)' },
+      'Aubergine Neutral': { background: NEUTRAL_DARK_BG, accent: 'rgb(166, 124, 192)' },
+      'Legacy Slate': { background: LEGACY_DARK_BG, accent: 'rgb(108, 182, 255)' },
     });
 
     await themeGroup.getByRole('radio', { name: 'Aubergine Neutral' }).check();

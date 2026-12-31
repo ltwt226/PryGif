@@ -123,10 +123,12 @@ export function PopupView({ view, actions }: PopupViewProps) {
     <div className="xgif-popup">
       <header className="xgif-header">
         <div className="xgif-heading">
-          <h1 className="xgif-title">XGif</h1>
-          {version ? <span className="xgif-version">v{version}</span> : null}
+          <div className="xgif-title-row">
+            <h1 className="xgif-title">XGif</h1>
+            {version ? <span className="xgif-version">v{version}</span> : null}
+          </div>
+          <span className="xgif-badge">local only</span>
         </div>
-        <span className="xgif-badge">local only</span>
         <div className="xgif-header-actions">
           <ThemeToggle />
           <button
