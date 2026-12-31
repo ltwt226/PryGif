@@ -79,6 +79,7 @@ test('popup appearance follows Brave, remembers overrides, and fits the header',
         options,
         header: rect('.xgif-header'),
         heading: rect('.xgif-heading'),
+        titleRow: rect('.xgif-title-row'),
         badge: rect('.xgif-badge'),
         theme: rect('.xgif-theme'),
         gear: rect('.xgif-settings-button'),
@@ -97,20 +98,29 @@ test('popup appearance follows Brave, remembers overrides, and fits the header',
 
     expect(layout.header).not.toBeNull();
     expect(layout.heading).not.toBeNull();
+    expect(layout.titleRow).not.toBeNull();
     expect(layout.badge).not.toBeNull();
     expect(layout.theme).not.toBeNull();
     expect(layout.gear).not.toBeNull();
     const header = layout.header!;
     const heading = layout.heading!;
+    const titleRow = layout.titleRow!;
     const badge = layout.badge!;
     const theme = layout.theme!;
     const gear = layout.gear!;
     const headerCenter = header.left + header.width / 2;
     const badgeCenter = badge.left + badge.width / 2;
-    expect(Math.abs(badgeCenter - headerCenter)).toBeLessThanOrEqual(1);
-    expect(heading.right).toBeLessThan(badge.left);
-    expect(badge.right).toBeLessThan(theme.left);
+
+    // The title/version row and badge form one left-aligned group; the controls
+    // stay anchored to the right with clear space between the two groups.
+    expect(Math.abs(titleRow.left - heading.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(titleRow.left - header.left)).toBeLessThanOrEqual(0.5);
+    expect(titleRow.right).toBeLessThan(badge.left);
+    expect(badge.right).toBeLessThanOrEqual(heading.right + 0.5);
+    expect(headerCenter - badgeCenter).toBeGreaterThan(20);
+    expect(theme.left - heading.right).toBeGreaterThanOrEqual(24);
     expect(theme.right).toBeLessThanOrEqual(gear.left);
+    expect(Math.abs(gear.right - header.right)).toBeLessThanOrEqual(1);
     expect(gear.right).toBeLessThanOrEqual(380);
     expect(gear.width).toBeGreaterThanOrEqual(24);
     expect(gear.height).toBeGreaterThanOrEqual(24);

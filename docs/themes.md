@@ -2,7 +2,7 @@
 
 > **Status:** source reference for the three palettes shipped in the popup's **Settings** screen since v0.3.0: **Aubergine** (default), **Aubergine Neutral**, and **Legacy Slate**. The token values below are the ones in `entrypoints/popup/style.css`.
 >
-> **Last updated:** 2026-12-31 · applies to popup **v0.3.0**
+> **Last updated:** 2026-12-31 · applies to popup **v0.3.1**
 
 ## How themes work
 
@@ -83,7 +83,7 @@ yellow).
 |---|---|---|---|---|---|
 | Aubergine | `#100d16` | `#181420` | `#a67cc0` | `#2a1d3a` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
 | Aubergine Neutral | `#0b0b0c` | `#181420` | `#a67cc0` | `#2a1d3a` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
-| Legacy Slate | `#0f1419` | `#171e25` | `#e39cd3` | `#351d30` | `#30260f` / `#c08a22` / `#ffd88a` (yellow) |
+| Legacy Slate | `#0f1419` | `#171e25` | `#6cb6ff` | `#15283d` | `#30260f` / `#c08a22` / `#ffd88a` (yellow) |
 
 ---
 
@@ -198,37 +198,38 @@ and accents untouched.
 
 ---
 
-## 3. Legacy Slate — pre-overhaul (v0.2.1)
+## 3. Legacy Slate — original blue (v0.2.0)
 
 - **Theme ID:** `legacy-slate`
-- **Display name:** Legacy Slate (pre-overhaul)
-- **Status:** Shipped and selectable in Settings since v0.3.0 (retains the pre-overhaul v0.2.1 look)
-- **What it is:** the exact popup theme as of **v0.2.1**, the last release before
-  the v0.2.2 Aubergine + Berry overhaul. It keeps the original cool blue-grey
-  neutrals, the orchid/plum accent, and the original yellow warning.
+- **Display name:** Legacy Slate
+- **Status:** Shipped and selectable in Settings since v0.3.0; accent color restored to the original v0.2.0 blue in v0.3.1
+- **What it is:** the original **v0.2.0** popup palette, before v0.2.1 swapped
+  the accent to orchid-plum and v0.2.2 overhauled the theme to Aubergine + Berry.
+  It keeps the cool blue-grey neutrals, the original blue accent and pale-blue
+  selection fill, and the original yellow warning.
 - **Dark mode:** blue-grey background `#0f1419`, slate surface `#171e25`, cool
-  light text `#e8eef3`, muted `#a2b0bc`, orchid-plum accent `#e39cd3`, deep
-  plum selection fill `#351d30`, yellow warning `#30260f` / `#c08a22` /
-  `#ffd88a`, error fill `#351c1a` / border `#9a4a40` / text `#ffb4ab`.
+  light text `#e8eef3`, muted `#a2b0bc`, light blue accent `#6cb6ff`, deep blue
+  selection fill `#15283d`, yellow warning `#30260f` / `#c08a22` / `#ffd88a`,
+  error fill `#351c1a` / border `#9a4a40` / text `#ffb4ab`.
 - **Light mode:** cool light grey background `#f6f7f8`, white surface, ink
-  `#0f1419`, muted `#536471`, plum accent `#872e78`, pale plum selection
-  `#faebf6`, pale yellow warning `#fff6db` / `#d99a00` / `#5c3d00`.
-- **Yellow warning is intentional here:** preserve it if this is selected as a
-  historical/retro theme; swapping the warning to Berry would make it a new
-  variant rather than the pre-overhaul theme.
+  `#0f1419`, muted `#536471`, blue accent `#0b63ce`, pale-blue selection
+  `#e8f1fd`, pale yellow warning `#fff6db` / `#d99a00` / `#5c3d00`.
+- **Blue accent and yellow warning are intentional here:** swapping the blue for
+  purple or the warning for Berry would make it a different theme rather than
+  Legacy Slate.
 
 ### Token pairs (copy-paste ready)
 
 ```css
-/* Theme: legacy-slate — pre-overhaul, v0.2.1 */
+/* Theme: legacy-slate — original v0.2.0 palette (blue accent restored in v0.3.1) */
 --xgif-bg: light-dark(#f6f7f8, #0f1419);
 --xgif-surface: light-dark(#ffffff, #171e25);
 --xgif-ink: light-dark(#0f1419, #e8eef3);
 --xgif-muted: light-dark(#536471, #a2b0bc);
 --xgif-line: light-dark(#d5dde2, #2f3b46);
 --xgif-line-strong: light-dark(#b9c4cc, #5a6c7c);
---xgif-accent: light-dark(#872e78, #e39cd3);
---xgif-accent-soft: light-dark(#faebf6, #351d30);
+--xgif-accent: light-dark(#0b63ce, #6cb6ff);
+--xgif-accent-soft: light-dark(#e8f1fd, #15283d);
 --xgif-warning-bg: light-dark(#fff6db, #30260f);
 --xgif-warning-line: light-dark(#d99a00, #c08a22);
 --xgif-warning-ink: light-dark(#5c3d00, #ffd88a);
@@ -250,19 +251,23 @@ and accents untouched.
 
 ### History and metrics
 
-- **v0.2.0 (first popup theme):** identical to Legacy Slate except for the
-  accent tokens — blue `--xgif-accent: light-dark(#0b63ce, #6cb6ff)` and
-  `--xgif-accent-soft: light-dark(#e8f1fd, #15283d)`. v0.2.1 swapped only
-  those two tokens to the orchid-plum pair shown above.
+- **v0.2.0 (first popup theme):** this exact palette, including the blue accent
+  `--xgif-accent: light-dark(#0b63ce, #6cb6ff)` and
+  `--xgif-accent-soft: light-dark(#e8f1fd, #15283d)`.
+- **v0.2.1:** swapped only those two accent tokens to orchid-plum
+  (`#872e78` / `#e39cd3` and `#faebf6` / `#351d30`). That orchid version was the
+  last pre-overhaul look and was catalogued as Legacy Slate through v0.3.0.
 - **v0.2.2 (overhaul):** replaced the full palette with Aubergine and the yellow
   warning with Berry. Compared with Aubergine, 23 of the 25 tokens differ;
   `--xgif-error-ink` and `--xgif-success-ink` are the same.
-- **Metrics while current (v0.2.1 palette tests):** minimum text contrast
-  **5.67:1** dark / **4.73:1** light; accent UI minimum **7.27:1** dark /
-  **6.79:1** light; dark `line-strong` **3.10:1** on surface and **3.41:1** on
-  background; accent hue **313.5°** dark / **310.1°** light, saturation
-  0.56 / 0.49. These meet the same floors above, including the 270–340° hue
-  guard.
+- **v0.3.1:** restored Legacy Slate's blue accent and pale-blue selection fill to
+  the v0.2.0 values; the other 23 tokens are unchanged.
+- **Metrics (v0.3.1 palette tests):** minimum text contrast **5.67:1** dark /
+  **4.73:1** light; accent UI minimum **6.97:1** dark / **4.99:1** light; dark
+  `line-strong` **3.10:1** on surface and **3.41:1** on background; accent hue
+  **209.8°** dark / **212.9°** light, saturation 1.00 / 0.90. These meet the same
+  contrast floors and the explicit blue accent guard (195–225°, saturation
+  ≥ 0.50).
 
 ---
 
@@ -283,9 +288,10 @@ these rules when touching palettes or adding another one:
    token completeness plus contrast floors (text ≥ 4.5:1, accent UI ≥ 3:1, dark
    `line-strong` ≥ 3:1). `tests/unit/theme.test.ts` executes
    `public/theme-boot.js` against the shared storage keys/attributes.
-4. The shared accent hue guard (purple/plum 270–340°, saturation ≥ 0.30) applies
-   to all three shipped themes. A future theme with a deliberately different
-   accent hue needs its own explicit guard rather than weakening the shared rule.
+4. Accent hue guards are per palette: Aubergine and Aubergine Neutral stay in the
+   purple/plum family (270–340°, saturation ≥ 0.30); Legacy Slate stays blue
+   (195–225°, saturation ≥ 0.50). A future theme with a different accent hue
+   needs its own explicit guard rather than weakening another theme's rule.
 5. To add a palette: add its ID and label to `THEME_PALETTES` /
    `THEME_PALETTE_LABELS` in `lib/theme.ts`, add a full 25-token block in
    `entrypoints/popup/style.css`, allow the ID for pre-paint application in

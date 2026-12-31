@@ -23,23 +23,29 @@
 }
 
 .xgif-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  column-gap: 6px;
+  justify-content: space-between;
+  gap: 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--xgif-line);
 }
 
 .xgif-header-actions {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  justify-self: end;
   gap: 4px;
-  min-width: 0;
 }
 
 .xgif-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.xgif-title-row {
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -62,6 +68,8 @@
 }
 
 .xgif-badge {
+  position: relative;
+  top: 1px;
   padding: 1px 7px;
   border: 1px solid var(--xgif-line-strong);
   border-radius: 999px;
