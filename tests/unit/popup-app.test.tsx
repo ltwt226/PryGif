@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 import { StrictMode } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATE_STORAGE_KEY } from '../../lib/jobs/state';
-import type { JobRecord, JobState, MediaItem } from '../../lib/types';
+import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '../../lib/settings';
+import type { ConversionSettings, JobRecord, JobState, MediaItem } from '../../lib/types';
 
 type StorageListener = (
   changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
@@ -131,6 +132,14 @@ function emitState(newValue: unknown, areaName = 'local') {
   emitStorage({ [STATE_STORAGE_KEY]: { newValue } }, areaName);
 }
 
+function emitSettings(newValue: unknown, areaName = 'local') {
+  emitStorage({ [SETTINGS_STORAGE_KEY]: { newValue } }, areaName);
+}
+
+function storedSettings(settings: ConversionSettings) {
+  return { version: 1, ...settings };
+}
+
 function sentMessages(type?: string): SentMessage[] {
   const messages = fakeBrowser.runtime.sendMessage.mock.calls.map(([message]) => message);
   return type === undefined ? messages : messages.filter(message => message.type === type);
@@ -151,6 +160,7 @@ beforeEach(() => {
   fakeBrowser.tabs.sendMessage.mockReset().mockResolvedValue(found());
   fakeBrowser.runtime.sendMessage.mockReset().mockImplementation(async message => {
     if (message.type === 'XGIF_SET_PRESET') return { ok: true };
+    if (message.type === 'XGIF_SET_SETTINGS') return { ok: true };
     if (message.type === 'XGIF_RECONCILE') return { ok: true };
     return { ok: false, error: `Unexpected message: ${message.type}` };
   });
@@ -166,6 +176,190 @@ describe('App header', () => {
     render(<App />);
 
     expect(await screen.findByText('v7.8.9')).toBeInTheDocument();
+  });
+});
+
+describe('App settings', () => {
+  const CUSTOM_SETTINGS: ConversionSettings = {
+    lossy: 22,
+    fpsCaps: { 'match-source': 24, balanced: null, compact: 8 },
+  };
+
+  function mockStoredSettings(settings: ConversionSettings) {
+    fakeBrowser.storage.local.get.mockImplementation(async (key: string) => {
+      if (key === STATE_STORAGE_KEY) return { [STATE_STORAGE_KEY]: stateWith([]) };
+      if (key === SETTINGS_STORAGE_KEY) return { [SETTINGS_STORAGE_KEY]: storedSettings(settings) };
+      return {};
+    });
+  }
+
+  it('loads stored conversion settings and shows their fps caps in Quality hints and Settings', async () => {
+    mockStoredSettings(CUSTOM_SETTINGS);
+    render(<App />);
+
+    const group = await screen.findByRole('radiogroup', { name: 'Quality' });
+    expect(within(group).getByText('≤1080p · ≤24 fps')).toBeInTheDocument();
+    expect(within(group).getByText('source fps · ≤720p short side')).toBeInTheDocument();
+    expect(within(group).getByText('≤480p · ≤8 fps')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('slider', { name: 'Lossy compression' })).toHaveValue('22');
+    expect(screen.getByRole('combobox', { name: 'Match source' })).toHaveValue('24');
+    expect(screen.getByRole('combobox', { name: 'Balanced' })).toHaveValue('source');
+    expect(screen.getByRole('combobox', { name: 'Compact' })).toHaveValue('8');
+  });
+
+  it('sends full settings changes, updates optimistically, and follows storage confirmation', async () => {
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    const balanced = screen.getByRole('combobox', { name: 'Balanced' });
+    fireEvent.change(balanced, { target: { value: '12' } });
+
+    expect(balanced).toHaveValue('12');
+    const expected: ConversionSettings = {
+      lossy: 30,
+      fpsCaps: { 'match-source': null, balanced: 12, compact: 15 },
+    };
+    expect(sentMessages('XGIF_SET_SETTINGS')).toEqual([
+      { type: 'XGIF_SET_SETTINGS', settings: expected },
+    ]);
+
+    emitSettings(storedSettings(expected));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    const group = screen.getByRole('radiogroup', { name: 'Quality' });
+    expect(within(group).getByText('≤720p · ≤12 fps')).toBeInTheDocument();
+  });
+
+  it('updates settings from storage changes even on unsupported pages', async () => {
+    fakeBrowser.tabs.query.mockResolvedValue([{ id: 42, url: 'https://x.com/home' }]);
+    render(<App />);
+    expect(await screen.findByText('Open a focused X post first.')).toBeInTheDocument();
+
+    emitSettings(
+      storedSettings({
+        lossy: 19,
+        fpsCaps: { 'match-source': 30, balanced: 10, compact: null },
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(screen.getByRole('slider', { name: 'Lossy compression' })).toHaveValue('19');
+    expect(screen.getByRole('combobox', { name: 'Match source' })).toHaveValue('30');
+    expect(screen.getByRole('combobox', { name: 'Balanced' })).toHaveValue('10');
+    expect(screen.getByRole('combobox', { name: 'Compact' })).toHaveValue('source');
+  });
+
+  it('rolls back to stored settings and shows a settings error when saving fails', async () => {
+    const stored: ConversionSettings = {
+      lossy: 20,
+      fpsCaps: { 'match-source': 24, balanced: 12, compact: 8 },
+    };
+    mockStoredSettings(stored);
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_SET_SETTINGS') return { ok: false, error: 'The settings are invalid.' };
+      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      return { ok: false, error: `Unexpected message: ${message.type}` };
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    const slider = screen.getByRole('slider', { name: 'Lossy compression' });
+    expect(slider).toHaveValue('20');
+    fireEvent.change(slider, { target: { value: '27' } });
+    expect(slider).toHaveValue('27');
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not save settings. Please try again.'),
+    );
+    expect(screen.getByRole('slider', { name: 'Lossy compression' })).toHaveValue('20');
+    expect(screen.getByRole('combobox', { name: 'Balanced' })).toHaveValue('12');
+  });
+
+  it('rolls back and shows an error when the settings save message rejects', async () => {
+    mockStoredSettings(CUSTOM_SETTINGS);
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_SET_SETTINGS') throw new Error('worker unavailable');
+      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      return { ok: false, error: `Unexpected message: ${message.type}` };
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Balanced' }), {
+      target: { value: '10' },
+    });
+    expect(screen.getByRole('combobox', { name: 'Balanced' })).toHaveValue('10');
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not save settings. Please try again.'),
+    );
+    expect(screen.getByRole('combobox', { name: 'Balanced' })).toHaveValue('source');
+    expect(screen.getByRole('slider', { name: 'Lossy compression' })).toHaveValue('22');
+  });
+
+  it('ignores an older failed settings save after a newer change starts', async () => {
+    const first = deferred<unknown>();
+    const second = deferred<unknown>();
+    let calls = 0;
+    fakeBrowser.runtime.sendMessage.mockImplementation(message => {
+      if (message.type === 'XGIF_SET_SETTINGS') {
+        calls += 1;
+        return calls === 1 ? first.promise : second.promise;
+      }
+      if (message.type === 'XGIF_RECONCILE') return Promise.resolve({ ok: true });
+      return Promise.resolve({ ok: false, error: `Unexpected message: ${message.type}` });
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    const slider = screen.getByRole('slider', { name: 'Lossy compression' });
+    fireEvent.change(slider, { target: { value: '22' } });
+    expect(slider).toHaveValue('22');
+    fireEvent.change(slider, { target: { value: '25' } });
+    expect(slider).toHaveValue('25');
+    expect(calls).toBe(2);
+
+    await act(async () => {
+      second.resolve({ ok: true });
+      first.resolve({ ok: false, error: 'old failure' });
+    });
+
+    expect(screen.getByRole('slider', { name: 'Lossy compression' })).toHaveValue('25');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      sentMessages('XGIF_SET_SETTINGS').map(
+        message => (message.settings as ConversionSettings).lossy,
+      ),
+    ).toEqual([22, 25]);
+  });
+
+  it('clears a settings error when opening Settings again', async () => {
+    mockStoredSettings(CUSTOM_SETTINGS);
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_SET_SETTINGS') return { ok: false, error: 'nope' };
+      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      return { ok: false, error: `Unexpected message: ${message.type}` };
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Balanced' }), {
+      target: { value: '10' },
+    });
+    expect(
+      await screen.findByText('Could not save settings. Please try again.'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

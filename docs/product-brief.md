@@ -1,5 +1,7 @@
 # Product brief
 
+> **Later changes (see [decisions.md](decisions.md)):** the original brief below is kept as the starting point. Since v0.3.0, Settings lets the user pick the lossy level (15–30) and a frame-rate cap for each preset; the three presets, fixed resolution caps, and no-size-estimate rules still stand. Popup Appearance and Theme palettes were added in v0.2/v0.3.
+
 ## One-liner
 
 Download the video or GIF from an X post directly in Brave and convert it to a GIF, with a light automatic optimization pass, without leaving X.

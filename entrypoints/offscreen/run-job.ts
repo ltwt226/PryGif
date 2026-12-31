@@ -5,9 +5,15 @@ import type { OffscreenPhase, PipelineResult } from '../../lib/messages';
 import { buildFfmpegPasses, buildGifsicleCommand } from '../../lib/pipeline/commands';
 import { createFfmpegLoader } from '../../lib/pipeline/ffmpeg-loader';
 import { pickBestVariant, resolveSourceProbe } from '../../lib/pipeline/source';
-import { computeOutputPlan } from '../../lib/presets';
+import { computeOutputPlanForLimits } from '../../lib/presets';
 import { isAllowedSourceUrl } from '../../lib/site';
-import type { JobError, MediaItem, OutputPlan, PresetId, SourceProbe } from '../../lib/types';
+import type {
+  ConversionSnapshot,
+  JobError,
+  MediaItem,
+  OutputPlan,
+  SourceProbe,
+} from '../../lib/types';
 
 export class PipelineError extends Error {
   readonly code: string;
@@ -102,7 +108,7 @@ async function convertToRawGif(
   ffmpeg: FFmpeg,
   inputBytes: Uint8Array,
   media: MediaItem,
-  preset: PresetId,
+  conversion: ConversionSnapshot,
   onPlan: (plan: OutputPlan) => void,
 ): Promise<{ rawBytes: Uint8Array; probe: SourceProbe; plan: OutputPlan }> {
   const fsFiles = ['input.mp4', 'palette.png', 'out-raw.gif'];
@@ -110,7 +116,10 @@ async function convertToRawGif(
     await ffmpeg.writeFile('input.mp4', inputBytes);
 
     const probe = await probeSource(ffmpeg, media);
-    const plan = computeOutputPlan(probe, preset);
+    const plan = computeOutputPlanForLimits(probe, {
+      maxShortSide: conversion.maxShortSide,
+      maxFps: conversion.maxFps,
+    });
     onPlan(plan);
 
     const { paletteArgs, gifArgs } = buildFfmpegPasses({
@@ -148,7 +157,7 @@ async function outputEntryToBytes(entry: unknown): Promise<Uint8Array | null> {
   return null;
 }
 
-async function optimizeGif(rawBytes: Uint8Array): Promise<Uint8Array> {
+async function optimizeGif(rawBytes: Uint8Array, lossy: number): Promise<Uint8Array> {
   // Always load the packaged classic worker from the extension, never the
   // wrapper's default Blob URL.
   gifsicle.tool.worker = () => runtimeUrl('gifsicle-worker.js');
@@ -159,7 +168,7 @@ async function optimizeGif(rawBytes: Uint8Array): Promise<Uint8Array> {
   try {
     outputs = await gifsicle.run({
       input: [{ name: 'in.gif', file: inputBuffer }],
-      command: buildGifsicleCommand('in.gif', '/out/out.gif'),
+      command: buildGifsicleCommand('in.gif', '/out/out.gif', lossy),
     });
   } catch {
     throw new PipelineError('optimize-failed', OPTIMIZE_FAILED_MESSAGE);
@@ -183,7 +192,7 @@ async function optimizeGif(rawBytes: Uint8Array): Promise<Uint8Array> {
  */
 export async function runConversionJob(
   media: MediaItem,
-  preset: PresetId,
+  conversion: ConversionSnapshot,
   onPhase: (phase: OffscreenPhase) => void,
 ): Promise<PipelineResult> {
   const variant = pickBestVariant(media);
@@ -198,12 +207,12 @@ export async function runConversionJob(
     ffmpeg,
     inputBytes,
     media,
-    preset,
+    conversion,
     () => onPhase('converting'),
   );
 
   onPhase('optimizing');
-  const finalBytes = await optimizeGif(rawBytes);
+  const finalBytes = await optimizeGif(rawBytes, conversion.lossy);
 
   const blobUrl = URL.createObjectURL(new Blob([new Uint8Array(finalBytes)], { type: 'image/gif' }));
   return {

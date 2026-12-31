@@ -30,7 +30,10 @@ const EXPECTED_TOKENS = [
   'thumb-bottom',
 ] as const;
 
+const PALETTE_IDS = ['aubergine', 'aubergine-neutral', 'legacy-slate'] as const;
+
 type TokenName = (typeof EXPECTED_TOKENS)[number];
+type PaletteId = (typeof PALETTE_IDS)[number];
 type Palette = Record<TokenName, readonly [string, string]>;
 
 const TEXT_PAIRS: ReadonlyArray<readonly [TokenName, TokenName]> = [
@@ -63,20 +66,42 @@ const DARK_UI_PAIRS: ReadonlyArray<readonly [TokenName, TokenName]> = [
   ['line-strong', 'bg'],
 ];
 
-const css = readFileSync(resolve(process.cwd(), 'entrypoints/popup/style.css'), 'utf8');
+const rawCss = readFileSync(resolve(process.cwd(), 'entrypoints/popup/style.css'), 'utf8');
+const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
 
-function parsePalette(source: string): Palette {
-  const rootBlock = source.match(/:root\s*\{([^}]*)\}/)?.[1] ?? '';
-  const tokens: Partial<Record<TokenName, readonly [string, string]>> = {};
-  const pattern =
+function paletteForSelector(selector: string): PaletteId {
+  if (selector.includes("[data-xgif-palette='aubergine-neutral']")) return 'aubergine-neutral';
+  if (selector.includes("[data-xgif-palette='legacy-slate']")) return 'legacy-slate';
+  if (
+    selector === ":root, [data-xgif-palette='aubergine']" ||
+    selector === "[data-xgif-palette='aubergine'], :root"
+  ) {
+    return 'aubergine';
+  }
+  throw new Error(`Unrecognized token block selector: ${selector}`);
+}
+
+function parsePalettes(source: string): Map<PaletteId, Palette> {
+  const palettes = new Map<PaletteId, Palette>();
+  const tokenPattern =
     /--xgif-([a-z0-9-]+):\s*light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)\s*;/g;
-  for (const match of rootBlock.matchAll(pattern)) {
-    const [, name, light, dark] = match;
-    if (name && light && dark) {
+  for (const block of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = (block[1] ?? '').replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
+    const body = block[2] ?? '';
+    const entries = [...body.matchAll(tokenPattern)];
+    if (entries.length === 0) continue;
+
+    const paletteId = paletteForSelector(selector);
+    expect(palettes.has(paletteId), `duplicate palette block ${paletteId}`).toBe(false);
+    const tokens: Partial<Record<TokenName, readonly [string, string]>> = {};
+    for (const [, name, light, dark] of entries) {
+      if (!name || !light || !dark) continue;
+      expect(Object.hasOwn(tokens, name), `duplicate token ${name} in ${paletteId}`).toBe(false);
       tokens[name as TokenName] = [light, dark];
     }
+    palettes.set(paletteId, tokens as Palette);
   }
-  return tokens as Palette;
+  return palettes;
 }
 
 function luminance(hex: string): number {
@@ -115,69 +140,108 @@ function hueSaturation(hex: string): { hue: number; saturation: number } {
   return { hue, saturation: delta / (1 - Math.abs(2 * lightness - 1)) };
 }
 
-function pair(palette: Palette, foreground: TokenName, background: TokenName, themeIndex: 0 | 1) {
+function pair(
+  palette: Palette,
+  foreground: TokenName,
+  background: TokenName,
+  themeIndex: 0 | 1,
+) {
   return [palette[foreground][themeIndex], palette[background][themeIndex]] as const;
 }
 
-const palette = parsePalette(css);
+const palettes = parsePalettes(css);
 
-describe('popup theme palette', () => {
-  it('declares exactly the semantic light/dark tokens', () => {
-    const matches = css.match(/--xgif-[a-z0-9-]+:\s*light-dark\(/g) ?? [];
-    expect(matches).toHaveLength(EXPECTED_TOKENS.length);
-    expect(Object.keys(palette).sort()).toEqual([...EXPECTED_TOKENS].sort());
-    for (const token of EXPECTED_TOKENS) {
-      expect(palette[token], token).toHaveLength(2);
-      expect(palette[token][0], `${token} light`).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(palette[token][1], `${token} dark`).toMatch(/^#[0-9a-f]{6}$/i);
+describe('popup theme palettes', () => {
+  it('declares exactly the semantic light/dark tokens for all three palettes', () => {
+    expect([...palettes.keys()].sort()).toEqual([...PALETTE_IDS].sort());
+    const tokenDeclarations = css.match(/--xgif-[a-z0-9-]+:\s*light-dark\(/g) ?? [];
+    expect(tokenDeclarations).toHaveLength(EXPECTED_TOKENS.length * PALETTE_IDS.length);
+
+    for (const paletteId of PALETTE_IDS) {
+      const palette = palettes.get(paletteId);
+      expect(palette, paletteId).toBeDefined();
+      expect(Object.keys(palette!).sort()).toEqual([...EXPECTED_TOKENS].sort());
+      for (const token of EXPECTED_TOKENS) {
+        expect(palette![token], `${paletteId} ${token}`).toHaveLength(2);
+        expect(palette![token][0], `${paletteId} ${token} light`).toMatch(/^#[0-9a-f]{6}$/i);
+        expect(palette![token][1], `${paletteId} ${token} dark`).toMatch(/^#[0-9a-f]{6}$/i);
+      }
     }
+  });
+
+  it('scopes palette blocks so nested previews can apply a complete palette', () => {
+    for (const paletteId of PALETTE_IDS) {
+      expect(css).toContain(`[data-xgif-palette='${paletteId}']`);
+    }
+    expect(css).toMatch(/:root\s*,\s*\[data-xgif-palette='aubergine'\]\s*\{/);
   });
 
   it('switches color-scheme for browser, light, and dark modes', () => {
-    expect(css).toMatch(/:root\s*\{[^}]*color-scheme:\s*light dark\s*;/s);
-    expect(css).toMatch(/:root\[data-xgif-theme='light'\]\s*\{\s*color-scheme:\s*light\s*;\s*\}/);
-    expect(css).toMatch(/:root\[data-xgif-theme='dark'\]\s*\{\s*color-scheme:\s*dark\s*;\s*\}/);
+    expect(css).toMatch(/:root\s*\{\s*color-scheme:\s*light dark;\s*\}/);
+    expect(css).toMatch(/:root\[data-xgif-theme='light'\]\s*\{\s*color-scheme:\s*light;\s*\}/);
+    expect(css).toMatch(/:root\[data-xgif-theme='dark'\]\s*\{\s*color-scheme:\s*dark;\s*\}/);
   });
 
-  it.each(TEXT_PAIRS)('keeps %s readable on %s in both themes', (foreground, background) => {
-    for (const [themeIndex, theme] of [
-      [0, 'light'],
-      [1, 'dark'],
-    ] as const) {
-      const [fg, bg] = pair(palette, foreground, background, themeIndex);
-      expect(contrast(fg, bg), `${theme}: ${foreground} (${fg}) on ${background} (${bg})`).toBeGreaterThanOrEqual(
-        4.5,
-      );
-    }
-  });
+  it.each(PALETTE_IDS.flatMap(paletteId => TEXT_PAIRS.map(pairTokens => [paletteId, ...pairTokens] as const)))(
+    '%s keeps %s readable on %s in both modes',
+    (paletteId, foreground, background) => {
+      const palette = palettes.get(paletteId)!;
+      for (const [themeIndex, theme] of [
+        [0, 'light'],
+        [1, 'dark'],
+      ] as const) {
+        const [fg, bg] = pair(palette, foreground, background, themeIndex);
+        expect(
+          contrast(fg, bg),
+          `${paletteId} ${theme}: ${foreground} (${fg}) on ${background} (${bg})`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 
-  it.each(ACCENT_UI_PAIRS)('keeps %s distinct on %s in both themes', (foreground, background) => {
-    for (const [themeIndex, theme] of [
-      [0, 'light'],
-      [1, 'dark'],
-    ] as const) {
-      const [fg, bg] = pair(palette, foreground, background, themeIndex);
-      expect(contrast(fg, bg), `${theme}: ${foreground} (${fg}) on ${background} (${bg})`).toBeGreaterThanOrEqual(
-        3,
-      );
-    }
-  });
+  it.each(PALETTE_IDS.flatMap(paletteId => ACCENT_UI_PAIRS.map(pairTokens => [paletteId, ...pairTokens] as const)))(
+    '%s keeps %s distinct on %s in both modes',
+    (paletteId, foreground, background) => {
+      const palette = palettes.get(paletteId)!;
+      for (const [themeIndex, theme] of [
+        [0, 'light'],
+        [1, 'dark'],
+      ] as const) {
+        const [fg, bg] = pair(palette, foreground, background, themeIndex);
+        expect(
+          contrast(fg, bg),
+          `${paletteId} ${theme}: ${foreground} (${fg}) on ${background} (${bg})`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
 
-  it.each(DARK_UI_PAIRS)('keeps dark %s visible on %s', (foreground, background) => {
-    const [fg, bg] = pair(palette, foreground, background, 1);
-    expect(contrast(fg, bg), `dark: ${foreground} (${fg}) on ${background} (${bg})`).toBeGreaterThanOrEqual(3);
-  });
+  it.each(PALETTE_IDS.flatMap(paletteId => DARK_UI_PAIRS.map(pairTokens => [paletteId, ...pairTokens] as const)))(
+    '%s keeps dark %s visible on %s',
+    (paletteId, foreground, background) => {
+      const palette = palettes.get(paletteId)!;
+      const [fg, bg] = pair(palette, foreground, background, 1);
+      expect(
+        contrast(fg, bg),
+        `${paletteId} dark: ${foreground} (${fg}) on ${background} (${bg})`,
+      ).toBeGreaterThanOrEqual(3);
+    },
+  );
 
-  it('keeps the accent in the purple/plum hue family', () => {
+  it.each(PALETTE_IDS)('%s keeps its accent in the purple/plum hue family', paletteId => {
+    const palette = palettes.get(paletteId)!;
     for (const [themeIndex, theme] of [
       [0, 'light'],
       [1, 'dark'],
     ] as const) {
       const accent = palette.accent[themeIndex];
       const { hue, saturation } = hueSaturation(accent);
-      expect(hue, `${theme} accent (${accent}) hue`).toBeGreaterThanOrEqual(270);
-      expect(hue, `${theme} accent (${accent}) hue`).toBeLessThanOrEqual(340);
-      expect(saturation, `${theme} accent (${accent}) saturation`).toBeGreaterThanOrEqual(0.3);
+      expect(hue, `${paletteId} ${theme} accent (${accent}) hue`).toBeGreaterThanOrEqual(270);
+      expect(hue, `${paletteId} ${theme} accent (${accent}) hue`).toBeLessThanOrEqual(340);
+      expect(
+        saturation,
+        `${paletteId} ${theme} accent (${accent}) saturation`,
+      ).toBeGreaterThanOrEqual(0.3);
     }
   });
 });

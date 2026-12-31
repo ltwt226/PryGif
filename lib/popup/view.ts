@@ -1,6 +1,6 @@
 import type { ExtractResponse } from '../extraction/protocol';
 import { isNonTerminal } from '../jobs/state';
-import type { JobRecord, MediaItem, PresetId } from '../types';
+import type { ConversionSettings, JobRecord, MediaItem, PresetId } from '../types';
 
 /** Selected clips longer than this (strictly) get the long-clip warning. */
 export const LONG_CLIP_WARNING_MS = 60_000;
@@ -33,6 +33,12 @@ export interface PopupViewModel {
   extraction: ExtractionViewState;
   selectedMediaIndex: number;
   preset: PresetId;
+  /** Current conversion defaults shown in Settings and the Quality hints. */
+  settings: ConversionSettings;
+  /** Whether the Settings screen replaces the normal popup body. */
+  settingsOpen: boolean;
+  /** Error from the latest failed settings save, shown inside Settings. */
+  settingsError?: string | null;
   /** Current active job if any, else the latest job. */
   job: JobRecord | null;
   /** Extension manifest version shown in the popup header. */
@@ -44,6 +50,9 @@ export interface PopupViewModel {
 export interface PopupActions {
   onSelectMedia(index: number): void;
   onSelectPreset(preset: PresetId): void;
+  onOpenSettings(): void;
+  onCloseSettings(): void;
+  onChangeSettings(settings: ConversionSettings): void;
   onGrab(): void;
   onCancel(jobId: string): void;
   onDismiss(jobId: string): void;

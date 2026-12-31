@@ -1,3 +1,4 @@
+import { DEFAULT_LOSSY, LOSSY_MAX, LOSSY_MIN } from '../settings';
 import type { OutputPlan } from '../types';
 
 export function buildFfmpegPasses(opts: {
@@ -20,6 +21,18 @@ export function buildFfmpegPasses(opts: {
   };
 }
 
-export function buildGifsicleCommand(input: string, output: string): string[] {
-  return [`-O2 --lossy=30 ${input} -o ${output}`];
+export function buildGifsicleCommand(
+  input: string,
+  output: string,
+  lossy: number = DEFAULT_LOSSY,
+): string[] {
+  if (
+    typeof lossy !== 'number' ||
+    !Number.isInteger(lossy) ||
+    lossy < LOSSY_MIN ||
+    lossy > LOSSY_MAX
+  ) {
+    throw new Error(`Lossy level must be an integer from ${LOSSY_MIN} to ${LOSSY_MAX}`);
+  }
+  return [`-O2 --lossy=${lossy} ${input} -o ${output}`];
 }

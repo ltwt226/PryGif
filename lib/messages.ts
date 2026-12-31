@@ -1,4 +1,11 @@
-import type { JobError, JobRecord, MediaItem, PresetId } from './types';
+import type {
+  ConversionSettings,
+  ConversionSnapshot,
+  JobError,
+  JobRecord,
+  MediaItem,
+  PresetId,
+} from './types';
 
 export interface PipelineResult {
   blobUrl: string;
@@ -32,6 +39,7 @@ export type SimpleResponse = { ok: true } | { ok: false; error: string };
 export type PopupToBackground =
   | { type: 'XGIF_START_JOB'; statusId: string; preset: PresetId; media: MediaItem }
   | { type: 'XGIF_SET_PRESET'; preset: PresetId }
+  | { type: 'XGIF_SET_SETTINGS'; settings: ConversionSettings }
   | { type: 'XGIF_CANCEL_JOB'; jobId: string }
   | { type: 'XGIF_DISMISS_JOB'; jobId: string }
   | { type: 'XGIF_SHOW_IN_FOLDER'; jobId: string }
@@ -43,7 +51,7 @@ export type OffscreenToBackground =
   | { type: 'XGIF_JOB_ERROR'; jobId: string; error: JobError };
 
 export type BackgroundToOffscreen =
-  | { type: 'XGIF_OFFSCREEN_RUN'; jobId: string; media: MediaItem; preset: PresetId }
+  | { type: 'XGIF_OFFSCREEN_RUN'; jobId: string; media: MediaItem; conversion: ConversionSnapshot }
   | { type: 'XGIF_OFFSCREEN_STATUS' };
 
 export type OffscreenRunResponse = { ok: true } | { ok: false; error: string };

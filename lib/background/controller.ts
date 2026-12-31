@@ -5,6 +5,7 @@ import { errorMessage, isRecord } from './chrome';
 const HANDLED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
   'XGIF_START_JOB',
   'XGIF_SET_PRESET',
+  'XGIF_SET_SETTINGS',
   'XGIF_CANCEL_JOB',
   'XGIF_DISMISS_JOB',
   'XGIF_SHOW_IN_FOLDER',
@@ -27,6 +28,7 @@ export type BackgroundCoordinator = Pick<
   | 'init'
   | 'startJob'
   | 'setPreset'
+  | 'setSettings'
   | 'cancelJob'
   | 'dismissJob'
   | 'showInFolder'
@@ -94,6 +96,10 @@ export function createBackgroundController(
       case 'XGIF_SET_PRESET': {
         const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_SET_PRESET' }>;
         return await coordinator.setPreset(request.preset);
+      }
+      case 'XGIF_SET_SETTINGS': {
+        const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_SET_SETTINGS' }>;
+        return await coordinator.setSettings(request.settings);
       }
       case 'XGIF_CANCEL_JOB': {
         const request = message as unknown as Extract<PopupToBackground, { type: 'XGIF_CANCEL_JOB' }>;

@@ -1,30 +1,40 @@
 # XGif popup theme catalog
 
-> **Status:** reference document, not yet wired to a theme picker. The popup currently ships only **Aubergine**; the entries below are documented so user-selectable themes can be added in Settings later.
+> **Status:** source reference for the three palettes shipped in the popup's **Settings** screen since v0.3.0: **Aubergine** (default), **Aubergine Neutral**, and **Legacy Slate**. The token values below are the ones in `entrypoints/popup/style.css`.
 >
-> **Last updated:** 2026-12-31 · applies to popup **v0.2.4**
+> **Last updated:** 2026-12-31 · applies to popup **v0.3.0**
 
 ## How themes work
 
-- A theme is one complete set of the 25 `--xgif-*` tokens declared at `:root` in
-  `entrypoints/popup/style.css` as `light-dark(light, dark)` pairs.
-- The existing **Browser / Light / Dark** header toggle chooses the *mode* (it
-  sets `color-scheme`; Browser follows Brave via `prefers-color-scheme`). It is
-  separate from the palette. A theme selection should swap the token pairs while
-  leaving that mode switch working, so every theme must define **both** a light
-  and a dark value for every token.
+- A theme is one complete set of the 25 `--xgif-*` tokens declared as
+  `light-dark(light, dark)` pairs in `entrypoints/popup/style.css`. Aubergine is
+  defined on `:root, [data-xgif-palette='aubergine']`; the other two are
+  `[data-xgif-palette='aubergine-neutral']` and
+  `[data-xgif-palette='legacy-slate']`.
+- The **Browser / Light / Dark** control in the popup header chooses the
+  *Appearance mode* (it sets `color-scheme`; Browser follows Brave via
+  `prefers-color-scheme`). The **Theme** radios in Settings choose the palette.
+  The two are independent, so every theme defines **both** a light and a dark
+  value for every token.
+- The selected palette is stored in popup-local Web Storage under
+  `xgif.palette.v1`; the root attribute `data-xgif-palette` is set only for
+  non-default palettes. Selecting Aubergine clears both. `theme-boot.js` reads
+  the mode and palette keys before first paint.
+- Each palette's swatch preview is a nested element with its own
+  `data-xgif-palette`, so it renders that palette's real tokens in the current
+  mode even while another palette is active.
 - Entries below are dark-first because that is where the themes are judged most
   often, but the light companion is included so each entry is complete.
 - Dark mode is where the theme identity shows most: background, surface tint,
   accent, selection fill, and warning are what make one theme feel different
   from another.
-- Suggested theme IDs are stable kebab-case names for future Settings storage.
-  They are not implemented yet.
+- Theme IDs are stable kebab-case names used by `xgif.palette.v1` and the
+  `THEME_PALETTES`/`THEME_PALETTE_LABELS` constants in `lib/theme.ts`.
 
 ### Contrast and validation rules
 
-Every theme in this catalog keeps the existing popup contrast floors (and the
-current `tests/unit/theme-palette.test.ts` suite enforces them for Aubergine):
+Every palette in this catalog keeps the popup contrast floors (and
+`tests/unit/theme-palette.test.ts` enforces them for all three palettes):
 
 | Pair type | Minimum |
 |---|---|
@@ -81,7 +91,7 @@ yellow).
 
 - **Theme ID:** `aubergine`
 - **Display name:** Aubergine
-- **Status:** Current default since v0.2.2 (palette unchanged through v0.2.4; v0.2.3–0.2.4 only changed the header controls/layout)
+- **Status:** Current default and selectable in Settings since v0.3.0 (palette unchanged since v0.2.2; v0.2.3–0.2.4 only changed the header controls/layout)
 - **Mood:** violet-tinted charcoal and plum. Every neutral (background, cards, borders, disabled fills, thumbnails) shares the same purple undertone as the muted purple accent.
 - **Dark mode:** deep violet-black background `#100d16`, violet-tinted surface `#181420`, soft lavender text `#ece8f5`, muted `#a79fb9`, plum accent `#a67cc0`, deep plum selection fill `#2a1d3a`, Berry warning `#2e172a` / `#b2639a` / `#f3c8e3`.
 - **Light mode:** violet-tinted paper background `#f6f3fa`, white surface, ink `#1a1524`, muted `#5d5470`, plum accent `#74358f`, pale plum selection fill `#f1e8f8`, pale Berry warning `#fbe9f3` / `#b85e99` / `#5a2148`.
@@ -130,7 +140,7 @@ yellow).
 
 - **Theme ID:** `aubergine-neutral`
 - **Display name:** Aubergine Neutral
-- **Status:** Proposed variant; **not shipped and not selectable yet**
+- **Status:** Shipped and selectable in Settings since v0.3.0
 - **Relationship to Aubergine:** exact carbon copy of the Aubergine token set with **one dark token changed**:
   - Dark `--xgif-bg`: `#0b0b0c` (near-neutral black) instead of `#100d16` (violet-black)
   - Everything else is identical — including light mode, dark surface `#181420`, accent `#a67cc0`, selection `#2a1d3a`, Berry warning, error/success, controls, and thumbnails.
@@ -171,8 +181,8 @@ yellow).
 ### Contrast check for the neutral background
 
 Changing only the dark background keeps every contrast pair valid and slightly
-improves the background-based ratios (2026-12-31 calculation; not yet added to
-the current single-palette test):
+improves the background-based ratios (2026-12-31 calculation; now covered by
+the multi-palette `theme-palette.test.ts` suite):
 
 | Pair | Aubergine dark | Aubergine Neutral dark |
 |---|---|---|
@@ -192,7 +202,7 @@ and accents untouched.
 
 - **Theme ID:** `legacy-slate`
 - **Display name:** Legacy Slate (pre-overhaul)
-- **Status:** Historical reference; **not shipped and not selectable**
+- **Status:** Shipped and selectable in Settings since v0.3.0 (retains the pre-overhaul v0.2.1 look)
 - **What it is:** the exact popup theme as of **v0.2.1**, the last release before
   the v0.2.2 Aubergine + Berry overhaul. It keeps the original cool blue-grey
   neutrals, the orchid/plum accent, and the original yellow warning.
@@ -256,19 +266,28 @@ and accents untouched.
 
 ---
 
-## Adding a theme picker later
+## Theme picker behavior (implemented in v0.3.0)
 
-This document only catalogs the palettes. When theme selection is implemented in
-Settings, it will still need design decisions for storage, default/selection
-behavior, and UI. Keep these points when that work starts:
+Settings offers the palettes above as native radios with live swatches. Keep
+these rules when touching palettes or adding another one:
 
-1. Keep the mode switch (Browser / Light / Dark) and the theme/palette choice
-   independent: mode controls `color-scheme`, theme controls the token pairs.
-2. Give each theme a stable ID and keep a complete light/dark pair for all 25
-   tokens; do not leave missing tokens to silently fall back to another theme.
-3. Add each selectable theme to the palette contrast tests (the current test
-   suite parses only the single `:root` block in `style.css`; a multi-theme
-   setup will need per-theme parsing or generated token blocks).
-4. Re-check the purple/plum accent hue guard (270–340°, saturation ≥ 0.30) for
-   purple themes; a future theme with a deliberately different accent hue
-   should get its own explicit guard rather than weakening the shared rule.
+1. Keep the Appearance mode (Browser / Light / Dark) and the palette choice
+   independent: mode controls `color-scheme`, palette controls the token pairs.
+   Also keep the UI names distinct: **Appearance** in the header, **Theme** in
+   Settings.
+2. Give each theme a stable ID and a complete light/dark pair for all 25 tokens;
+   do not leave missing tokens to silently fall back to another theme. Preview
+   swatches work because each palette block is selected by
+   `[data-xgif-palette='<id>']` and can be applied to a nested element.
+3. `tests/unit/theme-palette.test.ts` parses every palette block and enforces
+   token completeness plus contrast floors (text ≥ 4.5:1, accent UI ≥ 3:1, dark
+   `line-strong` ≥ 3:1). `tests/unit/theme.test.ts` executes
+   `public/theme-boot.js` against the shared storage keys/attributes.
+4. The shared accent hue guard (purple/plum 270–340°, saturation ≥ 0.30) applies
+   to all three shipped themes. A future theme with a deliberately different
+   accent hue needs its own explicit guard rather than weakening the shared rule.
+5. To add a palette: add its ID and label to `THEME_PALETTES` /
+   `THEME_PALETTE_LABELS` in `lib/theme.ts`, add a full 25-token block in
+   `entrypoints/popup/style.css`, allow the ID for pre-paint application in
+   `public/theme-boot.js`, and extend the palette tests. The Settings picker
+   renders `THEME_PALETTES` automatically.

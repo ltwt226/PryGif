@@ -1,6 +1,8 @@
 import { browser } from 'wxt/browser';
 import { DEFAULT_PRESET, isPresetId } from '../presets';
+import { isConversionSnapshot } from '../settings';
 import type {
+  ConversionSnapshot,
   JobError,
   JobRecord,
   JobResult,
@@ -109,6 +111,7 @@ function isJobRecord(value: unknown): value is JobRecord {
     job.schemaVersion === 1 &&
     isNonEmptyString(job.statusId) &&
     isPresetId(job.preset) &&
+    (job.conversion === undefined || isConversionSnapshot(job.conversion)) &&
     isMediaItem(job.media) &&
     isJobState(job.state) &&
     isFiniteNumber(job.createdAt) &&
@@ -164,6 +167,7 @@ export function createJobRecord(input: {
   id: string;
   statusId: string;
   preset: PresetId;
+  conversion: ConversionSnapshot;
   media: MediaItem;
   filename: string;
   now: number;
@@ -173,6 +177,7 @@ export function createJobRecord(input: {
     schemaVersion: 1,
     statusId: input.statusId,
     preset: input.preset,
+    conversion: { ...input.conversion },
     media: input.media,
     state: 'queued',
     createdAt: input.now,

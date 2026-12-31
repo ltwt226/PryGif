@@ -1,6 +1,6 @@
 {
   "name": "xgif",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "private": true,
   "description": "Save an X post video or GIF as a ready-to-share GIF.",
   "type": "module",

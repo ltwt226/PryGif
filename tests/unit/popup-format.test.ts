@@ -9,6 +9,7 @@ import {
   type PopupPage,
   type PopupViewModel,
 } from '../../lib/popup/view';
+import { DEFAULT_SETTINGS } from '../../lib/settings';
 import type { JobRecord, JobState, MediaItem } from '../../lib/types';
 
 const STATUS_ID = '2137645386617749792';
@@ -61,6 +62,9 @@ function foundView(overrides: Partial<PopupViewModel> = {}): PopupViewModel {
     extraction: ready('found', [MEDIA]),
     selectedMediaIndex: 0,
     preset: 'match-source',
+    settings: DEFAULT_SETTINGS,
+    settingsOpen: false,
+    settingsError: null,
     job: null,
     version: '1.2.3',
     actionError: null,

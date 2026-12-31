@@ -140,7 +140,12 @@ describe('normalizeState', () => {
       id: 'error-job',
       error: { code: 'conversion-failed', message: 'boom' },
     });
-    const gif = jobAt('saving', { id: 'gif-job', media: GIF_MEDIA, downloadId: 12 });
+    const gif = jobAt('saving', {
+      id: 'gif-job',
+      media: GIF_MEDIA,
+      downloadId: 12,
+      conversion: { maxShortSide: 480, maxFps: 15, lossy: 22 },
+    });
     const raw = { version: 1, lastPreset: 'balanced', jobs: [done, errored, gif] };
     expect(normalizeState(raw)).toEqual({ version: 1, lastPreset: 'balanced', jobs: [done, gif] });
     expect(normalizeState({ version: 1, lastPreset: 'balanced', jobs: [errored] })).toEqual({
@@ -148,6 +153,18 @@ describe('normalizeState', () => {
       lastPreset: 'balanced',
       jobs: [errored],
     });
+  });
+
+  it('accepts legacy jobs without a conversion snapshot and keeps valid snapshots', () => {
+    const legacy = jobAt('queued', { id: 'legacy' });
+    const converted = jobAt('optimizing', {
+      id: 'converted',
+      conversion: { maxShortSide: 720, maxFps: 12, lossy: 22 },
+    });
+    expect(normalizeState({ version: 1, lastPreset: 'match-source', jobs: [legacy, converted] }).jobs).toEqual([
+      legacy,
+      converted,
+    ]);
   });
 
   it('drops older terminal notifications on load instead of stacking them', () => {
@@ -192,6 +209,13 @@ describe('normalizeState', () => {
       { ...valid, finishedAt: Number.POSITIVE_INFINITY },
       { ...valid, downloadId: '77' },
       { ...valid, savedName: 7 },
+      { ...valid, conversion: null },
+      { ...valid, conversion: 'fast' },
+      { ...valid, conversion: [] },
+      { ...valid, conversion: { maxShortSide: 0, maxFps: null, lossy: 30 } },
+      { ...valid, conversion: { maxShortSide: 480, maxFps: 17, lossy: 30 } },
+      { ...valid, conversion: { maxShortSide: 480, maxFps: 15, lossy: 14 } },
+      { ...valid, conversion: { maxShortSide: 480, maxFps: 15 } },
       { ...valid, error: { code: 'save-failed' } },
       { ...valid, error: 'boom' },
       { ...valid, result: { bytes: 'big' } },
@@ -300,10 +324,12 @@ describe('state predicates', () => {
 describe('createJobRecord', () => {
   it('creates a queued record with copied inputs and no result fields', () => {
     const now = 1_700_000_000_000;
+    const conversion = { maxShortSide: 480, maxFps: 15, lossy: 22 };
     const created = createJobRecord({
       id: 'job-42',
       statusId: '123456789',
       preset: 'compact',
+      conversion,
       media: MEDIA,
       filename: 'xgif-2026-12-31_14-05-32.gif',
       now,
@@ -313,12 +339,15 @@ describe('createJobRecord', () => {
       schemaVersion: 1,
       statusId: '123456789',
       preset: 'compact',
+      conversion,
       media: MEDIA,
       state: 'queued',
       createdAt: now,
       updatedAt: now,
       filename: 'xgif-2026-12-31_14-05-32.gif',
     });
+    expect(created.conversion).toEqual(conversion);
+    expect(created.conversion).not.toBe(conversion);
     for (const absent of ['startedAt', 'finishedAt', 'downloadId', 'savedName', 'result', 'error']) {
       expect(created).not.toHaveProperty(absent);
     }

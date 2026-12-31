@@ -1,18 +1,14 @@
 import { useId } from 'react';
-import { PRESET_LIST } from '../../lib/presets';
-import type { PresetDef, PresetId } from '../../lib/types';
+import { PRESET_LIST, formatPresetHint } from '../../lib/presets';
+import type { PresetId } from '../../lib/types';
 
 export interface PresetSelectorProps {
   preset: PresetId;
+  fpsCaps: Record<PresetId, number | null>;
   onSelect(preset: PresetId): void;
 }
 
-function presetHint(def: PresetDef): string {
-  const cap = `≤${def.maxShortSide}p`;
-  return def.maxFps === null ? `source fps · ${cap} short side` : `${cap} · ≤${def.maxFps} fps`;
-}
-
-export function PresetSelector({ preset, onSelect }: PresetSelectorProps) {
+export function PresetSelector({ preset, fpsCaps, onSelect }: PresetSelectorProps) {
   const baseId = useId();
   const groupName = `${baseId}-preset`;
 
@@ -40,7 +36,7 @@ export function PresetSelector({ preset, onSelect }: PresetSelectorProps) {
                   {def.label}
                 </span>
                 <span id={hintId} className="xgif-preset-hint">
-                  {presetHint(def)}
+                  {formatPresetHint(def.id, fpsCaps[def.id])}
                 </span>
               </span>
             </label>

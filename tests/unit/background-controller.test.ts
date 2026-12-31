@@ -23,6 +23,7 @@ function makeCoordinator(init: Promise<void> = Promise.resolve()) {
     init: vi.fn(() => init),
     startJob: vi.fn(async (..._args: unknown[]) => ({ ok: true, job: { id: 'job-1' } })),
     setPreset: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
+    setSettings: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
     cancelJob: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
     dismissJob: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
     showInFolder: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
@@ -154,6 +155,27 @@ describe('background controller sender validation', () => {
     expect(controller.handleRuntimeMessage(null, { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
     expect(controller.handleRuntimeMessage('XGIF_START_JOB', { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
     expect(ignoredResponse).not.toHaveBeenCalled();
+  });
+
+  it('forwards XGIF_SET_SETTINGS from the popup to the coordinator', async () => {
+    const { mocks, coordinator } = makeCoordinator();
+    const controller = createBackgroundController(coordinator, { offscreenUrl: OFFSCREEN_URL });
+    const settings = {
+      lossy: 22,
+      fpsCaps: { 'match-source': 24, balanced: 12, compact: 8 },
+    };
+    const sendResponse = vi.fn();
+
+    expect(
+      controller.handleRuntimeMessage(
+        { type: 'XGIF_SET_SETTINGS', settings },
+        { url: POPUP_URL },
+        sendResponse,
+      ),
+    ).toBe(true);
+
+    await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ ok: true }));
+    expect(mocks.setSettings).toHaveBeenCalledWith(settings);
   });
 
   it('checks exact offscreen sender URLs', () => {

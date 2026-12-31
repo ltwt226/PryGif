@@ -8,8 +8,8 @@ import {
   type OffscreenToBackground,
   type PipelineResult,
 } from '../../lib/messages';
-import { isPresetId } from '../../lib/presets';
-import type { JobError, MediaItem, PresetId } from '../../lib/types';
+import { isConversionSnapshot } from '../../lib/settings';
+import type { ConversionSnapshot, JobError, MediaItem } from '../../lib/types';
 import { runConversionJob, toJobError } from './run-job';
 
 type RunMessage = Extract<BackgroundToOffscreen, { type: 'XGIF_OFFSCREEN_RUN' }>;
@@ -54,10 +54,10 @@ function setPhase(jobId: string, phase: OffscreenPhase): void {
   notifyProgress(jobId, phase);
 }
 
-async function runJob(jobId: string, media: MediaItem, preset: PresetId): Promise<void> {
+async function runJob(jobId: string, media: MediaItem, conversion: ConversionSnapshot): Promise<void> {
   try {
     notifyProgress(jobId, 'fetching');
-    const result = await runConversionJob(media, preset, (phase) => setPhase(jobId, phase));
+    const result = await runConversionJob(media, conversion, (phase) => setPhase(jobId, phase));
     active = { state: 'result-ready', jobId, result };
     notify({ type: 'XGIF_JOB_RESULT', jobId, result });
   } catch (error) {
@@ -94,15 +94,15 @@ browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) 
   if (
     typeof request.jobId !== 'string' ||
     request.jobId.length === 0 ||
-    !isPresetId(request.preset) ||
+    !isConversionSnapshot(request.conversion) ||
     !isMediaItemLike(request.media)
   ) {
     sendResponse({ ok: false, error: 'Invalid run request.' } satisfies OffscreenRunResponse);
     return;
   }
 
-  const { jobId, media, preset } = request as RunMessage;
+  const { jobId, media, conversion } = request as RunMessage;
   active = { state: 'running', jobId, phase: 'fetching' };
   sendResponse({ ok: true } satisfies OffscreenRunResponse);
-  void runJob(jobId, media, preset);
+  void runJob(jobId, media, conversion);
 });

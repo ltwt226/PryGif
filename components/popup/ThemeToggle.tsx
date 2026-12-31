@@ -35,7 +35,7 @@ function ThemeIcon({ children }: { children: ReactNode }) {
 const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'browser',
-    label: 'Browser theme',
+    label: 'Browser',
     icon: (
       <ThemeIcon>
         <rect width="20" height="14" x="2" y="3" rx="2" />
@@ -46,7 +46,7 @@ const THEME_OPTIONS: readonly ThemeOption[] = [
   },
   {
     id: 'light',
-    label: 'Light theme',
+    label: 'Light',
     icon: (
       <ThemeIcon>
         <circle cx="12" cy="12" r="4" />
@@ -63,7 +63,7 @@ const THEME_OPTIONS: readonly ThemeOption[] = [
   },
   {
     id: 'dark',
-    label: 'Dark theme',
+    label: 'Dark',
     icon: (
       <ThemeIcon>
         <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
@@ -87,7 +87,7 @@ export function ThemeToggle() {
   };
 
   return (
-    <div className="xgif-theme" role="radiogroup" aria-label="Theme">
+    <div className="xgif-theme" role="radiogroup" aria-label="Appearance">
       {THEME_OPTIONS.map(option => {
         const selected = preference === option.id;
         return (

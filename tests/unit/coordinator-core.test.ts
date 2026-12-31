@@ -7,7 +7,16 @@ import type {
   StartJobResponse,
 } from '../../lib/messages';
 import { createDefaultState } from '../../lib/jobs/state';
-import type { JobRecord, JobState, MediaItem, PersistedState } from '../../lib/types';
+import { DEFAULT_SETTINGS } from '../../lib/settings';
+import type {
+  ConversionSettings,
+  ConversionSnapshot,
+  JobRecord,
+  JobState,
+  MediaItem,
+  PersistedState,
+  PresetId,
+} from '../../lib/types';
 
 // Local-time date so the generated filename is identical in every timezone.
 const FIXED_NOW = new Date(2026, 11, 31, 14, 5, 32).getTime();
@@ -111,6 +120,7 @@ function createHarness(initial: PersistedState = createDefaultState()) {
   // keeps the exact object reference so later in-place mutation is observable.
   let stored: PersistedState = structuredClone(initial);
   const saved: PersistedState[] = [];
+  let settings: ConversionSettings = structuredClone(DEFAULT_SETTINGS);
   let clock = FIXED_NOW;
   let idCounter = 0;
 
@@ -119,6 +129,10 @@ function createHarness(initial: PersistedState = createDefaultState()) {
     saveState: vi.fn(async (state: PersistedState) => {
       saved.push(state);
       stored = state;
+    }),
+    loadSettings: vi.fn(async () => structuredClone(settings)),
+    saveSettings: vi.fn(async (next: ConversionSettings) => {
+      settings = structuredClone(next);
     }),
     now: vi.fn(() => clock),
     newId: vi.fn(() => `job-${(idCounter += 1)}`),
@@ -147,6 +161,12 @@ function createHarness(initial: PersistedState = createDefaultState()) {
     },
     setStored(next: PersistedState) {
       stored = structuredClone(next);
+    },
+    get settings() {
+      return settings;
+    },
+    setSettings(next: ConversionSettings) {
+      settings = structuredClone(next);
     },
     setNow(value: number) {
       clock = value;
@@ -998,5 +1018,145 @@ describe('init', () => {
     expect(h.saved).toHaveLength(0);
     expect(h.mocks.setBadge).not.toHaveBeenCalled();
     expect(h.mocks.ensureOffscreen).not.toHaveBeenCalled();
+  });
+});
+
+describe('conversion settings snapshots', () => {
+  const cases: Array<[PresetId, ConversionSettings, ConversionSnapshot]> = [
+    [
+      'match-source',
+      { lossy: 22, fpsCaps: { 'match-source': 24, balanced: 12, compact: 8 } },
+      { maxShortSide: 1080, maxFps: 24, lossy: 22 },
+    ],
+    [
+      'balanced',
+      { lossy: 22, fpsCaps: { 'match-source': 24, balanced: 12, compact: 8 } },
+      { maxShortSide: 720, maxFps: 12, lossy: 22 },
+    ],
+    [
+      'compact',
+      { lossy: 15, fpsCaps: { 'match-source': 30, balanced: 10, compact: null } },
+      { maxShortSide: 480, maxFps: null, lossy: 15 },
+    ],
+  ];
+
+  it.each(cases)(
+    'startJob snapshots the current settings for %s',
+    async (preset, settings, expected) => {
+      const h = createHarness();
+      h.setSettings(settings);
+
+      const response = await h.coordinator.startJob({
+        statusId: '1234567890',
+        preset,
+        media: MEDIA,
+      });
+
+      expect(response.ok).toBe(true);
+      if (!response.ok) throw new Error('Expected ok response');
+      expect(response.job.conversion).toEqual(expected);
+      expect(h.mocks.runOffscreen.mock.calls[0]?.[0].conversion).toEqual(expected);
+      expect(h.saved[0]?.jobs[0]?.conversion).toEqual(expected);
+      expect(h.saved[1]?.jobs[0]?.conversion).toEqual(expected);
+      expect(h.stored.jobs[0]?.conversion).toEqual(expected);
+    },
+  );
+
+  it('saves valid settings and rejects invalid payloads without writing', async () => {
+    const h = createHarness();
+    const next: ConversionSettings = {
+      lossy: 21,
+      fpsCaps: { 'match-source': 30, balanced: null, compact: 10 },
+    };
+
+    await expect(h.coordinator.setSettings(next)).resolves.toEqual({ ok: true });
+    expect(h.mocks.saveSettings).toHaveBeenCalledTimes(1);
+    expect(h.mocks.saveSettings.mock.calls[0]?.[0]).toEqual(next);
+    expect(h.mocks.saveSettings.mock.calls[0]?.[0]).not.toBe(next);
+    expect(h.settings).toEqual(next);
+
+    for (const bad of [
+      null,
+      undefined,
+      { lossy: 14, fpsCaps: next.fpsCaps },
+      { ...next, fpsCaps: { ...next.fpsCaps, compact: 17 } },
+      { lossy: 30 },
+    ]) {
+      await expect(h.coordinator.setSettings(bad)).resolves.toEqual({
+        ok: false,
+        error: 'The settings are invalid.',
+      });
+    }
+    expect(h.mocks.saveSettings).toHaveBeenCalledTimes(1);
+    expect(h.settings).toEqual(next);
+  });
+
+  it('keeps an in-flight job snapshot when settings change and uses new values for the next job', async () => {
+    const h = createHarness();
+    h.setSettings({ lossy: 20, fpsCaps: { 'match-source': null, balanced: 12, compact: 10 } });
+
+    const first = await h.coordinator.startJob({
+      statusId: '1234567890',
+      preset: 'balanced',
+      media: MEDIA,
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error('Expected ok response');
+    const original = { maxShortSide: 720, maxFps: 12, lossy: 20 };
+    expect(first.job.conversion).toEqual(original);
+
+    const newer: ConversionSettings = {
+      lossy: 27,
+      fpsCaps: { 'match-source': 24, balanced: null, compact: 8 },
+    };
+    await expect(h.coordinator.setSettings(newer)).resolves.toEqual({ ok: true });
+
+    expect(h.stored.jobs.find(job => job.id === first.job.id)?.conversion).toEqual(original);
+    expect(h.mocks.runOffscreen.mock.calls[0]?.[0].conversion).toEqual(original);
+
+    await expect(h.coordinator.cancelJob(first.job.id)).resolves.toEqual({ ok: true });
+    const second = await h.coordinator.startJob({
+      statusId: '1234567890',
+      preset: 'balanced',
+      media: GIF_MEDIA,
+    });
+    expect(second.ok).toBe(true);
+    if (!second.ok) throw new Error('Expected ok response');
+    expect(second.job.conversion).toEqual({ maxShortSide: 720, maxFps: null, lossy: 27 });
+    expect(h.mocks.runOffscreen.mock.calls[1]?.[0].conversion).toEqual({
+      maxShortSide: 720,
+      maxFps: null,
+      lossy: 27,
+    });
+  });
+
+  it('serializes a pending settings save before snapshotting the next job', async () => {
+    const h = createHarness();
+    const gate = deferred<void>();
+    const next: ConversionSettings = {
+      lossy: 23,
+      fpsCaps: { 'match-source': 30, balanced: 12, compact: 8 },
+    };
+    h.mocks.saveSettings.mockImplementationOnce(async (settings: ConversionSettings) => {
+      await gate.promise;
+      h.setSettings(settings);
+    });
+
+    const saving = h.coordinator.setSettings(next);
+    const starting = h.coordinator.startJob({
+      statusId: '1234567890',
+      preset: 'compact',
+      media: MEDIA,
+    });
+    await until(() => h.mocks.saveSettings.mock.calls.length === 1);
+    await Promise.resolve();
+    expect(h.mocks.runOffscreen).not.toHaveBeenCalled();
+
+    gate.resolve();
+    await expect(saving).resolves.toEqual({ ok: true });
+    const started = await starting;
+    expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error('Expected ok response');
+    expect(started.job.conversion).toEqual({ maxShortSide: 480, maxFps: 8, lossy: 23 });
   });
 });
