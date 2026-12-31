@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: v1 implemented and automatically verified; manual real-Brave smoke pending
+
+- **v1 implementation landed against the approved design.** The repo holds the WXT MV3 Brave extension with the decided permissions, host permissions, CSP, presets, and pipeline (see earlier entries). No product decision changed during implementation.
+- **Automated verification passed on 2026-12-31:** `npm run compile` clean; `npm test` 16 files / 259 tests passed; production `npm run build` + `npm run verify:manifest` passed (`manifest OK`, no `127.0.0.1` host permission, no E2E bridge files or `__XGIF_E2E__` identifier); `npm run fixtures:e2e`; `npm run test:e2e` 8/8 Playwright tests passed against the installed Brave (3 extraction, 2 pipeline, 3 job-flow). The production build was rebuilt and re-verified afterward so `.output/chrome-mv3` holds the production variant.
+- **Manual smoke in the user's logged-in real Brave is still pending.** It must confirm: an X GIF post produces a true GIF; a regular video uses the highest-quality variant; a multi-video/X GIF post lists only focal-post items and lets the user pick one; a photos-only post reports no media; feed/profile/search shows the scope notice; a >60 s clip warns and allows "Grab anyway"; each preset applies and the last one persists; closing the popup mid-job and reopening shows the outcome; Cancel stops a running job without saving and a new grab works afterward; Show in folder works; dismissing a terminal job works. Automated tests cover the logic and the unpacked-extension flow, not the live logged-in X page.
+
 ## 2026-12-31: Design approved; implementation plan written
 
 - **Design approved.** The user approved `docs/superpowers/specs/2026-12-31-xgif-design.md` after the builder check and review decisions above. Product decisions are settled; implementation details left open in the design belong to the builder.
