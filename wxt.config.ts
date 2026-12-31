@@ -25,6 +25,18 @@ export default defineConfig({
       extension_pages:
         "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';",
     },
-    action: { default_title: 'PryGif' },
+    action: {
+      default_title: 'PryGif',
+      // Brave/Chromium shows a generated letter placeholder in the toolbar
+      // unless the action itself names its icons; manifest.icons alone is not
+      // enough. Keep these sizes in sync with public/icon/ and verify-manifest.
+      default_icon: {
+        16: 'icon/16.png',
+        32: 'icon/32.png',
+        48: 'icon/48.png',
+        96: 'icon/96.png',
+        128: 'icon/128.png',
+      },
+    },
   },
 });

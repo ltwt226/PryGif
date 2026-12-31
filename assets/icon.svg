@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="PryGif icon">
+  <title>PryGif icon</title>
+  <!-- Tile: Aubergine Neutral plum accent (light-mode accent token). -->
+  <rect width="128" height="128" rx="28" fill="#74358f"/>
+  <!-- "P" for PryGif in violet paper (Aubergine Neutral light background token), bbox centered on the tile. -->
+  <path d="M31 34 Q31 24 41 24 H73 L97 48 V56 Q97 88 65 88 H53 V93 Q53 104 42 104 Q31 104 31 93 Z" fill="#f6f3fa"/>
+  <!-- Counter of the P. -->
+  <rect x="56" y="43" width="24" height="26" rx="12" fill="#74358f"/>
+  <!-- Top-right shoulder pried open: folded corner flap in ink (Aubergine Neutral light ink token). -->
+  <path d="M73 24 L97 48 L73 48 Z" fill="#1a1524"/>
+</svg>

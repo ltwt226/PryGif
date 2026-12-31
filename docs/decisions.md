@@ -2,6 +2,25 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Popup header wordmark — logo tile replaces the "P" (0.4.8)
+
+- **The header's icon tile is the "P" of "PryGif".** The popup header renders `/icon/48.png` at 20 px to the left of the visible title `ryGif`, with a 2 px gap so the tile's P and the text read as one word. The logo is vertically centered on the heading; the version and `LOCAL ONLY` badge keep their previous placement. Reason: carry the new logo into the popup as the brand mark instead of repeating a text "P" beside it.
+- **Accessibility:** the logo is decorative (`alt=""`, `aria-hidden="true"`); the `h1` has `aria-label="PryGif"` and its visible `ryGif` span is `aria-hidden`, so assistive tech (and the existing tests) still see the heading name `PryGif`. `tests/unit/popup-view.test.tsx` and the e2e layout test in `tests/e2e/theme.spec.ts` assert visible `ryGif`, heading name `PryGif`, a loaded logo left of the text with a gap of at most 3 px, and vertical centering on the title.
+- **Version bumped 0.4.7 → 0.4.8** (patch; popup header presentation only). No permission, CSP, or logic changes.
+
+## 2026-12-31: Toolbar action icon wired explicitly; icon generator script (0.4.7)
+
+- **The toolbar action needs `action.default_icon`.** After 0.4.6, Brave's toolbar showed Chromium's generated letter placeholder (a gray square with "P") even though WXT had populated the manifest `icons` map from `public/icon/`. `wxt.config.ts` now sets `action.default_icon` to the same five files (`icon/{16,32,48,96,128}.png`), so the toolbar action shows the peeled-P icon. `scripts/verify-manifest.mjs` now fails unless both `icons` and `action.default_icon` list all five sizes and every referenced file exists in the build.
+- **Icon generator: `npm run icons`.** `scripts/build-icons.mjs` renders `assets/icon.svg` to `public/icon/{16,32,48,96,128}.png` using the installed Brave via Playwright (transparent background, exact pixel sizes; `BRAVE_PATH` overrides the default Brave path; no Playwright browser download, matching the e2e convention). It does not run during `npm run build`; the rendered PNGs stay committed.
+- **Version bumped 0.4.6 → 0.4.7** (patch; manifest action icon + dev script). No permission, CSP, or logic changes.
+
+## 2026-12-31: Extension icon — peeled "P" monogram (0.4.6)
+
+- **Concept: a peeled "P".** The Aubergine Neutral plum tile (`#74358f`) carries a bold violet-paper "P" (`#f6f3fa`, Aubergine Neutral's light background token) with its top-right shoulder cut and folded open in ink (`#1a1524`, the light ink token) — a pried/dog-eared corner on the initial. Three palette colors total (plum, paper, ink); no gradients, shadows, or outlines. The tile is fixed-color and mode-independent, so it reads on both light and dark toolbars.
+- **A play-button-in-a-frame draft was rejected** for resembling YouTube; no play triangle is used. Alternatives drafted: P + play monogram (read as a generic play button at 16 px), plain P (clear but no "pry"), peeled square/sticker ("note" app feel, no tie to the name), open-frame peel, fanned frames + peel, and a curled corner (vanished at 16 px). The peeled P keeps an unmistakable "P" at 16 px, while the folded corner carries the name's pun at 32 px and up.
+- **Sizes and wiring:** `public/icon/16.png`, `32.png`, `48.png`, `96.png`, `128.png`; WXT auto-discovers them and writes the manifest `icons` map (no config change; `action` keeps no separate `default_icon`). `assets/icon.svg` is the single 128-unit master for every size; no 16 px hint variant is needed. The PNGs are committed and were rendered manually with the installed Brave via Playwright; there is no build-time icon generator.
+- **Version bumped 0.4.5 → 0.4.6** (patch, visual asset only). No permission, CSP, or logic changes.
+
 ## 2026-12-31: Full rename to the PryGif namespace (0.4.5)
 
 - **All remaining old-name identifiers now use `prygif`.** Storage keys are `prygif.state.v1`, `prygif.settings.v1`, `prygif.theme.v1`, and `prygif.palette.v1`; runtime message types are `PRYGIF_*` (including `PRYGIF_EXTRACT`); CSS classes/tokens and data attributes are `.prygif-*`, `--prygif-*`, `data-prygif-theme`, and `data-prygif-palette`; content scripts are `entrypoints/prygif-hook.content.ts` and `entrypoints/prygif-relay.content.ts`; the page-hook channel is `prygif-page-hook` and its install flag is `prygif.pageHook.installed`; relay request IDs use a `prygif-` prefix; E2E flags are `PRYGIF_E2E`/`__PRYGIF_E2E__`; the E2E bridge uses `window.prygifBridge`; and saved GIFs are named `prygif-YYYY-MM-DD_HH-MM-SS.gif`. Docs, specs, plans, and tests were renamed to match, including `2026-12-31-prygif-design.md` and `2026-12-31-prygif-implementation.md`.

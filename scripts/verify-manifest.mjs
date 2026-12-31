@@ -27,6 +27,7 @@ const EXPECTED_CONTENT_SCRIPT_MATCHES = [
   'https://twitter.com/*',
   'https://www.twitter.com/*',
 ];
+const EXPECTED_ICON_SIZES = ['16', '32', '48', '96', '128'];
 
 const errors = [];
 
@@ -143,6 +144,26 @@ function checkContentScripts(manifest) {
   );
 }
 
+function checkIconMap(label, iconMap) {
+  if (iconMap === null || typeof iconMap !== 'object' || Array.isArray(iconMap)) {
+    errors.push(`${label} must be an object (got ${describe(iconMap)})`);
+    return;
+  }
+  for (const size of EXPECTED_ICON_SIZES) {
+    const iconPath = iconMap[size];
+    check(
+      typeof iconPath === 'string' && iconPath.length > 0,
+      `${label}.${size} must be set (got ${describe(iconPath)})`,
+    );
+    if (typeof iconPath === 'string' && iconPath.length > 0) {
+      check(
+        existsSync(path.join(OUTPUT_DIR, iconPath)),
+        `${label}.${size} file ${JSON.stringify(iconPath)} must exist in ${OUTPUT_DIR}`,
+      );
+    }
+  }
+}
+
 if (!existsSync(MANIFEST_PATH)) {
   console.error(`manifest check FAILED: ${MANIFEST_PATH} does not exist. Run "npm run build" first.`);
   process.exit(1);
@@ -183,6 +204,10 @@ check(
   manifest.action && manifest.action.default_popup === 'popup.html',
   `action.default_popup must be "popup.html" (got ${describe(manifest.action?.default_popup)})`,
 );
+// The toolbar action needs its own default_icon map; manifest.icons alone
+// leaves Chromium showing a generated letter placeholder for the action.
+checkIconMap('icons', manifest.icons);
+checkIconMap('action.default_icon', manifest.action?.default_icon);
 check(
   typeof manifest.background?.service_worker === 'string' && manifest.background.service_worker.length > 0,
   `background.service_worker must be set (got ${describe(manifest.background?.service_worker)})`,

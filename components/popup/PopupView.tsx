@@ -124,7 +124,18 @@ export function PopupView({ view, actions }: PopupViewProps) {
       <header className="prygif-header">
         <div className="prygif-heading">
           <div className="prygif-title-row">
-            <h1 className="prygif-title">PryGif</h1>
+            {/* The logo's "P" is the first letter of the wordmark: logo + "ryGif". */}
+            <img
+              className="prygif-logo"
+              src="/icon/48.png"
+              width="20"
+              height="20"
+              alt=""
+              aria-hidden="true"
+            />
+            <h1 className="prygif-title" aria-label="PryGif">
+              <span aria-hidden="true">ryGif</span>
+            </h1>
             {version ? <span className="prygif-version">v{version}</span> : null}
           </div>
           <span className="prygif-badge">local only</span>

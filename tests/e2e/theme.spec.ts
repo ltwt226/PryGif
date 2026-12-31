@@ -55,7 +55,14 @@ test('popup appearance follows Brave, remembers overrides, and fits the header',
       const rect = (selector: string) => {
         const box = document.querySelector(selector)?.getBoundingClientRect();
         return box
-          ? { left: box.left, right: box.right, width: box.width, height: box.height }
+          ? {
+              left: box.left,
+              right: box.right,
+              top: box.top,
+              bottom: box.bottom,
+              width: box.width,
+              height: box.height,
+            }
           : null;
       };
       const options = Array.from(document.querySelectorAll('.prygif-theme-option'), element => {
@@ -80,6 +87,13 @@ test('popup appearance follows Brave, remembers overrides, and fits the header',
         header: rect('.prygif-header'),
         heading: rect('.prygif-heading'),
         titleRow: rect('.prygif-title-row'),
+        logo: rect('.prygif-logo'),
+        logoLoaded: (() => {
+          const image = document.querySelector('.prygif-logo');
+          return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+        })(),
+        title: rect('.prygif-title'),
+        titleText: document.querySelector('.prygif-title')?.textContent?.trim() ?? '',
         badge: rect('.prygif-badge'),
         theme: rect('.prygif-theme'),
         gear: rect('.prygif-settings-button'),
@@ -124,6 +138,24 @@ test('popup appearance follows Brave, remembers overrides, and fits the header',
     expect(gear.right).toBeLessThanOrEqual(380);
     expect(gear.width).toBeGreaterThanOrEqual(24);
     expect(gear.height).toBeGreaterThanOrEqual(24);
+
+    // Logo + "ryGif": the logo's P is the first letter of the visible wordmark;
+    // the heading keeps the full accessible name "PryGif".
+    expect(layout.logo).not.toBeNull();
+    expect(layout.title).not.toBeNull();
+    const logo = layout.logo!;
+    const title = layout.title!;
+    expect(layout.logoLoaded).toBe(true);
+    expect(layout.titleText).toBe('ryGif');
+    await expect(page.getByRole('heading', { name: 'PryGif' })).toHaveText('ryGif');
+    expect(Math.abs(logo.left - titleRow.left)).toBeLessThanOrEqual(0.5);
+    expect(logo.right).toBeLessThanOrEqual(title.left);
+    expect(title.left - logo.right).toBeLessThanOrEqual(3);
+    expect(logo.width).toBeGreaterThanOrEqual(18);
+    expect(logo.height).toBeGreaterThanOrEqual(18);
+    expect(
+      Math.abs(logo.top + logo.height / 2 - (title.top + title.height / 2)),
+    ).toBeLessThanOrEqual(1.5);
 
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

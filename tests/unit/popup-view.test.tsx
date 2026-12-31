@@ -117,10 +117,22 @@ function renderView(overrides: Partial<PopupViewModel> = {}, actions: Actions = 
 }
 
 describe('PopupView header', () => {
-  it('shows the extension version next to the title', () => {
+  it('shows the logo followed by "ryGif" and the version', () => {
     renderView({ version: '1.2.3' });
 
-    expect(screen.getByRole('heading', { name: 'PryGif' })).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { name: 'PryGif' });
+    expect(heading).toBeInTheDocument();
+    // Visible text is only "ryGif"; the logo's P completes the wordmark.
+    expect(heading).toHaveTextContent(/^ryGif$/);
+    expect(screen.getByText('ryGif')).toBeInTheDocument();
+
+    const logo = document.querySelector('.prygif-title-row img.prygif-logo');
+    expect(logo).not.toBeNull();
+    expect(logo).toHaveAttribute('src', '/icon/48.png');
+    expect(logo).toHaveAttribute('alt', '');
+    expect(logo).toHaveAttribute('aria-hidden', 'true');
+    expect(heading.previousElementSibling).toBe(logo);
+
     expect(screen.getByText('v1.2.3')).toBeInTheDocument();
   });
 
@@ -293,7 +305,7 @@ describe('PopupView single media, presets, and grab', () => {
     expect(screen.getByText('Found 1 video/GIF item')).toBeInTheDocument();
     expect(screen.getByText('Video · 4.5 s · 704×1248')).toBeInTheDocument();
     expect(screen.getByText('MP4 · 704×1248 · highest quality selected')).toBeInTheDocument();
-    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('main img')).toBeNull();
   });
 
   it('labels GIF media correctly and omits unknown duration and dimensions', () => {

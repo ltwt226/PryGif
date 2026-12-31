@@ -48,8 +48,17 @@
 .prygif-title-row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
   min-width: 0;
+}
+
+/* Sits tight against "ryGif" so the logo's P reads as the first letter. */
+.prygif-logo {
+  display: block;
+  flex: none;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 2px;
 }
 
 .prygif-title {
@@ -61,6 +70,7 @@
 }
 
 .prygif-version {
+  margin-left: 6px;
   color: var(--prygif-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;

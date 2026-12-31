@@ -1,6 +1,6 @@
 {
   "name": "prygif",
-  "version": "0.4.5",
+  "version": "0.4.8",
   "private": true,
   "description": "Save an X post video or GIF as a ready-to-share GIF.",
   "type": "module",
@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "wxt",
     "prepare:assets": "node scripts/prepare-assets.mjs",
+    "icons": "node scripts/build-icons.mjs",
     "build": "node scripts/prepare-assets.mjs && wxt build",
     "build:e2e": "node scripts/prepare-e2e-build.mjs",
     "fixtures:e2e": "node scripts/fetch-e2e-fixture.mjs",
