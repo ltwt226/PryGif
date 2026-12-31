@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Aubergine palette with Berry warning (0.2.2)
+
+- **Full palette replaced with Aubergine.** The user reviewed three dark-first palette families in a browser mockup (Plum Smoke, Aubergine, Black Cherry) and chose Aubergine: violet-tinted surfaces and neutrals from one family, with a muted purple-plum accent. Dark: background `#100d16`, surface `#181420`, ink `#ece8f5`, muted `#a79fb9`, lines `#2f283c` / `#6a5d83`, accent `#a67cc0`, selected fill `#2a1d3a`. Light mirrors the same violet-tinted family: background `#f6f3fa`, ink `#1a1524`, muted `#5d5470`, accent `#74358f`, selected fill `#f1e8f8`. This supersedes the blue-grey neutrals, orchid accent, and separately-tweaked plum accent from 0.2.0/0.2.1; all surfaces, lines, thumbnails, buttons, and controls derive from the Aubergine family.
+- **Warning is Berry instead of yellow.** The yellow warning clashed with the purple palette, so warning tokens are now berry/mulberry: light fill `#fbe9f3`, border `#b85e99`, text `#5a2148`; dark fill `#2e172a`, border `#b2639a`, text `#f3c8e3`. Berry keeps warning text contrast above 10:1 in both themes, stays distinct from salmon-red error cards, and remains in the plum/berry family. The user chose Berry from three warning options shown on the real popup layout (Berry, Orchid, Frost Teal). Error and success stay unchanged.
+- **Palette guard updated.** `theme-palette.test.ts` widens the accent hue-family check to 270–340° with saturation ≥ 0.30, covering violet Aubergine through plum/berry while still rejecting blue or grey accents; all WCAG text/accent/dark-border contrast assertions pass. Version bumped 0.2.1 → 0.2.2 (patch, visual overhaul). No behavior, permission, storage, or background changes.
+
 ## 2026-12-31: Popup accent switched from blue to plum (0.2.1)
 
 - **Accent tokens are now plum instead of blue.** `--xgif-accent` moves from `#0b63ce` / `#6cb6ff` to `#872e78` (light) / `#e39cd3` (dark), with `--xgif-accent-soft` moving from `#e8f1fd` / `#15283d` to `#faebf6` / `#351d30`. Those tokens drive the selected quality preset, selected media item, radio controls, and focus rings, so selection and focus states change together rather than giving quality a one-off color. The selected theme pill still uses inverse ink, not the accent.

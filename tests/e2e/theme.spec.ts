@@ -4,8 +4,8 @@ import type { Page } from '@playwright/test';
 import { launchWithExtension } from './helpers';
 
 const THEME_STORAGE_KEY = 'xgif.theme.v1';
-const LIGHT_BG = 'rgb(246, 247, 248)';
-const DARK_BG = 'rgb(15, 20, 25)';
+const LIGHT_BG = 'rgb(246, 243, 250)';
+const DARK_BG = 'rgb(16, 13, 22)';
 
 type ThemeName = 'Browser' | 'Light' | 'Dark';
 
