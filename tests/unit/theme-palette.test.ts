@@ -30,7 +30,7 @@ const EXPECTED_TOKENS = [
   'thumb-bottom',
 ] as const;
 
-const PALETTE_IDS = ['oled', 'aubergine-neutral', 'legacy-slate'] as const;
+const PALETTE_IDS = ['oled', 'aubergine-neutral', 'legacy-slate', 'teal-slate'] as const;
 
 type TokenName = (typeof EXPECTED_TOKENS)[number];
 type PaletteId = (typeof PALETTE_IDS)[number];
@@ -72,6 +72,7 @@ const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
 function paletteForSelector(selector: string): PaletteId {
   if (selector.includes("[data-prygif-palette='oled']")) return 'oled';
   if (selector.includes("[data-prygif-palette='legacy-slate']")) return 'legacy-slate';
+  if (selector.includes("[data-prygif-palette='teal-slate']")) return 'teal-slate';
   if (
     selector === ":root, [data-prygif-palette='aubergine-neutral']" ||
     selector === "[data-prygif-palette='aubergine-neutral'], :root"
@@ -152,7 +153,7 @@ function pair(
 const palettes = parsePalettes(css);
 
 describe('popup theme palettes', () => {
-  it('declares exactly the semantic light/dark tokens for all three palettes', () => {
+  it('declares exactly the semantic light/dark tokens for all four palettes', () => {
     expect([...palettes.keys()].sort()).toEqual([...PALETTE_IDS].sort());
     const tokenDeclarations = css.match(/--prygif-[a-z0-9-]+:\s*light-dark\(/g) ?? [];
     expect(tokenDeclarations).toHaveLength(EXPECTED_TOKENS.length * PALETTE_IDS.length);
@@ -248,6 +249,19 @@ describe('popup theme palettes', () => {
     expect(palette['accent-soft']).toEqual(['#e8f1fd', '#15283d']);
   });
 
+  it('builds Teal Slate from Legacy Slate with only the accent pair swapped to teal', () => {
+    const legacy = palettes.get('legacy-slate')!;
+    const teal = palettes.get('teal-slate')!;
+
+    expect(teal.accent).toEqual(['#0f766e', '#4fd1c5']);
+    expect(teal['accent-soft']).toEqual(['#e0f2ef', '#123b39']);
+
+    for (const token of EXPECTED_TOKENS) {
+      if (token === 'accent' || token === 'accent-soft') continue;
+      expect(teal[token], `teal-slate ${token}`).toEqual(legacy[token]);
+    }
+  });
+
   const accentHueGuards: Record<
     PaletteId,
     { minHue: number; maxHue: number; minSaturation: number }
@@ -255,6 +269,7 @@ describe('popup theme palettes', () => {
     oled: { minHue: 270, maxHue: 340, minSaturation: 0.3 },
     'aubergine-neutral': { minHue: 270, maxHue: 340, minSaturation: 0.3 },
     'legacy-slate': { minHue: 195, maxHue: 225, minSaturation: 0.5 },
+    'teal-slate': { minHue: 165, maxHue: 190, minSaturation: 0.5 },
   };
 
   it.each(PALETTE_IDS)('%s keeps its accent within its documented hue family', paletteId => {

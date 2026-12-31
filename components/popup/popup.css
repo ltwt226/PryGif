@@ -447,7 +447,7 @@
 .prygif-settings {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .prygif-settings-top {
@@ -498,7 +498,7 @@
 .prygif-settings-section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -516,14 +516,14 @@
 .prygif-palette-options {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .prygif-palette-option {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 7px 10px;
+  padding: 5px 10px;
   border: 1px solid var(--prygif-line);
   border-radius: 8px;
   background: var(--prygif-surface);

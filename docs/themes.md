@@ -1,8 +1,8 @@
 # PryGif popup theme catalog
 
-> **Status:** source reference for the three palettes shipped in the popup's **Settings** screen as of v0.4.0: **OLED** (dark only), **Aubergine Neutral** (default for both modes), and **Legacy Slate**. The token values below are the ones in `entrypoints/popup/style.css`.
+> **Status:** source reference for the four palettes shipped in the popup's **Settings** screen as of v0.4.9: **OLED** (dark only), **Aubergine Neutral** (default for both modes), **Legacy Slate**, and **Teal Slate**. The token values below are the ones in `entrypoints/popup/style.css`.
 >
-> **Last updated:** 2026-12-31 · applies to popup **v0.4.4**
+> **Last updated:** 2027-01-01 · applies to popup **v0.4.9**
 
 ## How themes work
 
@@ -11,20 +11,21 @@
   - `:root, [data-prygif-palette='aubergine-neutral']` — Aubergine Neutral (default)
   - `[data-prygif-palette='oled']` — OLED
   - `[data-prygif-palette='legacy-slate']` — Legacy Slate
+  - `[data-prygif-palette='teal-slate']` — Teal Slate
 - The **Browser / Light / Dark** control in the popup header chooses the
   *Appearance mode* (it sets `color-scheme`; Browser follows Brave via
   `prefers-color-scheme`). The **Theme** radios in Settings choose the palette.
   The two are independent except that OLED is only offered in dark mode.
 - **Default: Aubergine Neutral in both modes.** The palette preference is one
   shared value stored in popup-local Web Storage under `prygif.palette.v1`; only
-  non-default palettes (`oled`, `legacy-slate`) are stored. Missing, invalid, or
-  retired values (including the old `aubergine` ID) resolve to
+  non-default palettes (`oled`, `legacy-slate`, `teal-slate`) are stored. Missing,
+  invalid, or retired values (including the old `aubergine` ID) resolve to
   `aubergine-neutral`. `data-prygif-palette` is always set on the root after boot
   and initialization, including for the default, and `theme-boot.js` applies the
   stored mode/palette before first paint.
 - **OLED is dark-only.** It appears in Theme only when the effective mode is
   dark (Dark pinned, or Browser while `prefers-color-scheme: dark` matches).
-  - Light mode offers only **Aubergine Neutral** and **Legacy Slate**.
+  - Light mode offers only **Aubergine Neutral**, **Legacy Slate**, and **Teal Slate**.
   - If OLED is the stored preference and light mode is effective, it resolves to
     Aubergine Neutral: the picker shows Neutral checked, OLED hidden, the note
     `OLED is available in dark mode.`, and Neutral's light colors. Switching
@@ -44,7 +45,7 @@
 ### Contrast and validation rules
 
 Every palette in this catalog keeps the popup contrast floors (and
-`tests/unit/theme-palette.test.ts` enforces them for all three palettes):
+`tests/unit/theme-palette.test.ts` enforces them for all four palettes):
 
 | Pair type | Minimum |
 |---|---|
@@ -53,9 +54,11 @@ Every palette in this catalog keeps the popup contrast floors (and
 | Dark `line-strong` against dark surface and background | 3:1 |
 | Accent hue for purple/plum themes | hue 270–340°, saturation ≥ 0.30 |
 | Accent hue for Legacy Slate | hue 195–225°, saturation ≥ 0.50 |
+| Accent hue for Teal Slate | hue 165–190°, saturation ≥ 0.50 |
 
 `error-*` and `success-ink` are normally shared across themes; `warning-*` is
-theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow).
+theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate and Teal Slate
+keep Legacy Slate's yellow warning).
 
 ## Token reference
 
@@ -94,6 +97,7 @@ theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow)
 | OLED | `#000000` | `#0d0b12` | `#a67cc0` | `#241732` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
 | Aubergine Neutral (default) | `#0b0b0c` | `#181420` | `#a67cc0` | `#2a1d3a` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
 | Legacy Slate | `#0f1419` | `#171e25` | `#6cb6ff` | `#15283d` | `#30260f` / `#c08a22` / `#ffd88a` (yellow) |
+| Teal Slate | `#0f1419` | `#171e25` | `#4fd1c5` | `#123b39` | `#30260f` / `#c08a22` / `#ffd88a` (yellow) |
 
 ---
 
@@ -203,7 +207,7 @@ theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow)
 - **What it is:** the original **v0.2.0** popup palette, before v0.2.1 swapped the accent to orchid-plum and v0.2.2 overhauled the theme to Aubergine + Berry. It keeps the cool blue-grey neutrals, the original blue accent and pale-blue selection fill, and the original yellow warning.
 - **Dark mode:** blue-grey background `#0f1419`, slate surface `#171e25`, cool light text `#e8eef3`, muted `#a2b0bc`, light blue accent `#6cb6ff`, deep blue selection fill `#15283d`, yellow warning `#30260f` / `#c08a22` / `#ffd88a`, error fill `#351c1a` / border `#9a4a40` / text `#ffb4ab`.
 - **Light mode:** cool light grey background `#f6f7f8`, white surface, ink `#0f1419`, muted `#536471`, blue accent `#0b63ce`, pale-blue selection `#e8f1fd`, pale yellow warning `#fff6db` / `#d99a00` / `#5c3d00`.
-- **Blue accent and yellow warning are intentional here:** swapping the blue for purple or the warning for Berry would make it a different theme rather than Legacy Slate.
+- **Blue accent and yellow warning are intentional here:** swapping the blue for purple or the warning for Berry would make it a different theme rather than Legacy Slate. For the teal-accented sibling that keeps every other token identical, see **Teal Slate** below.
 
 ### Token pairs (copy-paste ready)
 
@@ -257,7 +261,66 @@ theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow)
 
 ---
 
-## Theme picker behavior (implemented v0.3.0; OLED and mode filtering v0.4.0)
+## 4. Teal Slate — Legacy Slate with teal accents (v0.4.9)
+
+- **Theme ID:** `teal-slate`
+- **Display name:** Teal Slate
+- **Status:** Shipped and selectable in Settings in both modes since v0.4.9
+- **What it is:** Legacy Slate's 25-token palette with only the accent pair
+  swapped from blue to teal. All 23 other tokens — slate backgrounds and
+  surfaces, cool text, lines, yellow warning, error, success, buttons, and
+  thumbnails — are byte-for-byte identical to Legacy Slate, so it is the same
+  theme with teal selection borders/bars, radio accents, focus rings, and
+  selection fills.
+- **Dark mode:** same slate neutrals as Legacy Slate; teal accent `#4fd1c5`,
+  deep teal selection fill `#123b39`.
+- **Light mode:** same cool light neutrals as Legacy Slate; deep teal accent
+  `#0f766e`, pale teal selection fill `#e0f2ef`.
+- **Yellow warning stays:** Teal Slate is not a Berry theme; only the two accent
+  tokens differ from Legacy Slate.
+
+### Token pairs (copy-paste ready)
+
+```css
+/* Theme: teal-slate — Legacy Slate neutrals with a teal accent pair (v0.4.9) */
+--prygif-bg: light-dark(#f6f7f8, #0f1419);
+--prygif-surface: light-dark(#ffffff, #171e25);
+--prygif-ink: light-dark(#0f1419, #e8eef3);
+--prygif-muted: light-dark(#536471, #a2b0bc);
+--prygif-line: light-dark(#d5dde2, #2f3b46);
+--prygif-line-strong: light-dark(#b9c4cc, #5a6c7c);
+--prygif-accent: light-dark(#0f766e, #4fd1c5);
+--prygif-accent-soft: light-dark(#e0f2ef, #123b39);
+--prygif-warning-bg: light-dark(#fff6db, #30260f);
+--prygif-warning-line: light-dark(#d99a00, #c08a22);
+--prygif-warning-ink: light-dark(#5c3d00, #ffd88a);
+--prygif-error-ink: light-dark(#a1261b, #ffb4ab);
+--prygif-error-bg: light-dark(#fdecea, #351c1a);
+--prygif-error-line: light-dark(#e3a29a, #9a4a40);
+--prygif-success-ink: light-dark(#0a6b38, #6fdc9d);
+--prygif-disabled-bg: light-dark(#dde3e7, #252e37);
+--prygif-disabled-ink: light-dark(#536471, #9aa8b5);
+--prygif-primary-bg: light-dark(#0f1419, #e8eef3);
+--prygif-primary-ink: light-dark(#ffffff, #0f1419);
+--prygif-primary-hover-bg: light-dark(#232c35, #d3dde6);
+--prygif-primary-active-bg: light-dark(#000000, #bcc9d4);
+--prygif-secondary-hover-bg: light-dark(#eef1f3, #212c36);
+--prygif-thumb-bg: light-dark(#e3e8ec, #232e38);
+--prygif-thumb-top: light-dark(#e8ecef, #2a343d);
+--prygif-thumb-bottom: light-dark(#dbe1e6, #222b33);
+```
+
+### Verified metrics
+
+- Text pairs: minimum **5.54:1** dark / **4.73:1** light
+- Accent UI pairs: minimum **6.58:1** dark / **4.72:1** light
+- Dark `line-strong`: **3.10:1** on surface, **3.41:1** on background
+- Accent hue: **174.5°** dark / **175.3°** light; saturation 0.59 / 0.77
+  (teal family guard: 165–190°, saturation ≥ 0.50)
+
+---
+
+## Theme picker behavior (implemented v0.3.0; OLED and mode filtering v0.4.0; Teal Slate v0.4.9)
 
 Settings offers the available palettes as native radios with live swatches.
 Keep these rules when touching palettes or adding another one:
@@ -267,16 +330,16 @@ Keep these rules when touching palettes or adding another one:
    Also keep the UI names distinct: **Appearance** in the header, **Theme** in
    Settings.
 2. The palette list follows the effective mode:
-   - **dark** → OLED, Aubergine Neutral, Legacy Slate
-   - **light** → Aubergine Neutral, Legacy Slate
+   - **dark** → OLED, Aubergine Neutral, Legacy Slate, Teal Slate
+   - **light** → Aubergine Neutral, Legacy Slate, Teal Slate
    OLED is never rendered in light mode. Browser mode updates the list live from
    `prefers-color-scheme`; switching the header Appearance control updates it via
    the root `data-prygif-theme` attribute.
 3. There is one shared palette preference. `lib/theme.ts` exposes
    `themePalettesForMode` and `resolveThemePaletteForMode`: light-mode OLED
-   resolves to `aubergine-neutral`, while Neutral and Legacy Slate apply in both
-   modes. In light mode, Settings shows `OLED is available in dark mode.` below
-   the existing mode note.
+   resolves to `aubergine-neutral`, while Neutral, Legacy Slate, and Teal Slate
+   apply in both modes. In light mode, Settings shows
+   `OLED is available in dark mode.` below the existing mode note.
 4. Give each theme a stable ID and a complete light/dark pair for all 25 tokens;
    do not leave missing tokens to silently fall back to another theme. Preview
    swatches work because each palette block is selected by
@@ -291,9 +354,12 @@ Keep these rules when touching palettes or adding another one:
    token completeness plus contrast floors (text ≥ 4.5:1, accent UI ≥ 3:1, dark
    `line-strong` ≥ 3:1), OLED's pure-black dark bg and Neutral-light mirroring,
    and per-palette accent hue guards (OLED/Aubergine Neutral purple/plum
-   270–340° saturation ≥ 0.30; Legacy Slate blue 195–225° saturation ≥ 0.50).
+   270–340° saturation ≥ 0.30; Legacy Slate blue 195–225° saturation ≥ 0.50;
+   Teal Slate teal 165–190° saturation ≥ 0.50). It also checks that Teal Slate
+   equals Legacy Slate on all 23 non-accent tokens.
 7. To add a palette: add its ID and label to `THEME_PALETTES` /
    `THEME_PALETTE_LABELS` in `lib/theme.ts`, add a full 25-token block in
    `entrypoints/popup/style.css`, update the mode lists/default/fallback and the
    `public/theme-boot.js` allowlist, and extend palette/Settings tests. The
-   Settings picker renders the mode-filtered list automatically.
+   Settings picker renders the mode-filtered list automatically. Settings is
+   spaced to fit all four dark-mode cards (three in light) within 380×600.

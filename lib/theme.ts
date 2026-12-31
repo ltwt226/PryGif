@@ -8,12 +8,18 @@ export type EffectiveThemeMode = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'prygif.theme.v1';
 export const THEME_ROOT_ATTRIBUTE = 'data-prygif-theme';
 
-export const THEME_PALETTES = ['oled', 'aubergine-neutral', 'legacy-slate'] as const;
+export const THEME_PALETTES = [
+  'oled',
+  'aubergine-neutral',
+  'legacy-slate',
+  'teal-slate',
+] as const;
 export type ThemePalette = (typeof THEME_PALETTES)[number];
 export const THEME_PALETTE_LABELS: Record<ThemePalette, string> = {
   oled: 'OLED',
   'aubergine-neutral': 'Aubergine Neutral',
   'legacy-slate': 'Legacy Slate',
+  'teal-slate': 'Teal Slate',
 };
 export const DEFAULT_THEME_PALETTE: ThemePalette = 'aubergine-neutral';
 export const PALETTE_STORAGE_KEY = 'prygif.palette.v1';
@@ -94,7 +100,9 @@ export function normalizeThemePalette(value: unknown): ThemePalette {
 }
 
 export function themePalettesForMode(mode: EffectiveThemeMode): readonly ThemePalette[] {
-  return mode === 'dark' ? ['oled', 'aubergine-neutral', 'legacy-slate'] : ['aubergine-neutral', 'legacy-slate'];
+  return mode === 'dark'
+    ? ['oled', 'aubergine-neutral', 'legacy-slate', 'teal-slate']
+    : ['aubergine-neutral', 'legacy-slate', 'teal-slate'];
 }
 
 export function resolveThemePaletteForMode(

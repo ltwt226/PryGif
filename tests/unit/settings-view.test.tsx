@@ -119,7 +119,7 @@ describe('SettingsView structure and navigation', () => {
 });
 
 describe('SettingsView theme palette in dark mode', () => {
-  it('shows all three palettes with Aubergine Neutral selected by default', () => {
+  it('shows all four palettes with Aubergine Neutral selected by default', () => {
     setPinnedMode('dark');
     const { container } = renderSettings();
     const group = themeGroup();
@@ -129,10 +129,12 @@ describe('SettingsView theme palette in dark mode', () => {
       'oled',
       'aubergine-neutral',
       'legacy-slate',
+      'teal-slate',
     ]);
     expect(within(group).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
     expect(within(group).getByRole('radio', { name: 'OLED' })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'Teal Slate' })).not.toBeChecked();
 
     const previews = Array.from(container.querySelectorAll<HTMLElement>('.prygif-palette-swatches'));
     expect(previews.map(preview => preview.getAttribute('data-prygif-palette'))).toEqual([
@@ -162,6 +164,12 @@ describe('SettingsView theme palette in dark mode', () => {
     expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('legacy-slate');
     expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
+
+    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Teal Slate' }));
+    expect(within(themeGroup()).getByRole('radio', { name: 'Teal Slate' })).toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('teal-slate');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('teal-slate');
+    expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
 
     fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' }));
     expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
@@ -218,20 +226,21 @@ describe('SettingsView theme palette in dark mode', () => {
 });
 
 describe('SettingsView theme palette in light mode and Browser mode', () => {
-  it('hides OLED in light mode, shows only Neutral and Legacy Slate, and adds the OLED note', () => {
+  it('hides OLED in light mode, shows Neutral, Legacy Slate, and Teal Slate, and adds the OLED note', () => {
     setPinnedMode('light');
     const { container } = renderSettings();
     const group = themeGroup();
 
-    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate', 'teal-slate']);
     expect(within(group).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
     expect(within(group).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'Teal Slate' })).not.toBeChecked();
     expect(within(group).queryByRole('radio', { name: 'OLED' })).not.toBeInTheDocument();
     expect(
       Array.from(container.querySelectorAll<HTMLElement>('.prygif-palette-swatches')).map(preview =>
         preview.getAttribute('data-prygif-palette'),
       ),
-    ).toEqual(['aubergine-neutral', 'legacy-slate']);
+    ).toEqual(['aubergine-neutral', 'legacy-slate', 'teal-slate']);
     expect(screen.getByText('Light/dark mode stays in the header.')).toBeInTheDocument();
     expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
   });
@@ -242,14 +251,15 @@ describe('SettingsView theme palette in light mode and Browser mode', () => {
     applyThemePalette('oled');
     renderSettings();
 
-    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate', 'teal-slate']);
     expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
     expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).not.toBeChecked();
+    expect(within(themeGroup()).getByRole('radio', { name: 'Teal Slate' })).not.toBeChecked();
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('oled');
     expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
   });
 
-  it('lets light mode choose Legacy Slate or return to the Neutral default', () => {
+  it('lets light mode choose Legacy Slate, Teal Slate, or return to the Neutral default', () => {
     setPinnedMode('light');
     saveThemePalette('legacy-slate');
     applyThemePalette('legacy-slate');
@@ -266,13 +276,18 @@ describe('SettingsView theme palette in light mode and Browser mode', () => {
     expect(within(themeGroup()).getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('legacy-slate');
     expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('legacy-slate');
+
+    fireEvent.click(within(themeGroup()).getByRole('radio', { name: 'Teal Slate' }));
+    expect(within(themeGroup()).getByRole('radio', { name: 'Teal Slate' })).toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('teal-slate');
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('teal-slate');
   });
 
   it('follows Browser mode color-scheme changes live', () => {
     const media = stubMatchMedia(false);
     renderSettings();
 
-    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate', 'teal-slate']);
     expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
     expect(media.matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
 
@@ -280,7 +295,12 @@ describe('SettingsView theme palette in light mode and Browser mode', () => {
       media.set(true);
     });
 
-    expect(themeRadioValues()).toEqual(['oled', 'aubergine-neutral', 'legacy-slate']);
+    expect(themeRadioValues()).toEqual([
+      'oled',
+      'aubergine-neutral',
+      'legacy-slate',
+      'teal-slate',
+    ]);
     expect(within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
     expect(screen.queryByText(OLED_LIGHT_NOTE)).not.toBeInTheDocument();
 
@@ -288,26 +308,33 @@ describe('SettingsView theme palette in light mode and Browser mode', () => {
       media.set(false);
     });
 
-    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate', 'teal-slate']);
     expect(screen.getByText(OLED_LIGHT_NOTE)).toBeInTheDocument();
   });
 
   it('updates the visible palettes when the header mode attribute changes while open', async () => {
     setPinnedMode('light');
     renderSettings();
-    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']);
+    expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate', 'teal-slate']);
 
     act(() => {
       setPinnedMode('dark');
     });
     await waitFor(() =>
-      expect(themeRadioValues()).toEqual(['oled', 'aubergine-neutral', 'legacy-slate']),
+      expect(themeRadioValues()).toEqual([
+        'oled',
+        'aubergine-neutral',
+        'legacy-slate',
+        'teal-slate',
+      ]),
     );
 
     act(() => {
       setPinnedMode('light');
     });
-    await waitFor(() => expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate']));
+    await waitFor(() =>
+      expect(themeRadioValues()).toEqual(['aubergine-neutral', 'legacy-slate', 'teal-slate']),
+    );
   });
 });
 

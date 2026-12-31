@@ -12,6 +12,10 @@ const NEUTRAL_DARK_BG = 'rgb(11, 11, 12)';
 const NEUTRAL_LIGHT_BG = 'rgb(246, 243, 250)';
 const LEGACY_DARK_BG = 'rgb(15, 20, 25)';
 const LEGACY_LIGHT_BG = 'rgb(246, 247, 248)';
+const TEAL_DARK_ACCENT = 'rgb(79, 209, 197)';
+const TEAL_LIGHT_ACCENT = 'rgb(15, 118, 110)';
+const TEAL_DARK_SOFT = 'rgb(18, 59, 57)';
+const TEAL_LIGHT_SOFT = 'rgb(224, 242, 239)';
 const OLED_LIGHT_NOTE = 'OLED is available in dark mode.';
 
 function profileDir(): string {
@@ -22,6 +26,17 @@ function profileDir(): string {
 
 function background(page: Page): Promise<string> {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+}
+
+function selectedPaletteStyle(page: Page): Promise<{ background: string | null; accent: string | null }> {
+  return page.evaluate(() => {
+    const option = document.querySelector('.prygif-palette-option.is-selected');
+    const input = option?.querySelector<HTMLInputElement>('input[type="radio"]');
+    return {
+      background: option ? getComputedStyle(option).backgroundColor : null,
+      accent: input ? getComputedStyle(input).accentColor : null,
+    };
+  });
 }
 
 function rootAttribute(page: Page, attribute: string): Promise<string | null> {
@@ -49,7 +64,7 @@ async function expectPopupToFit(page: Page): Promise<void> {
   ).toEqual({ documentWidth: 380, documentHeight: 600, popupWidth: 380 });
 }
 
-test('settings manage dark-only OLED palette, Neutral default, lossy level, and fps caps', async () => {
+test('settings manage all palettes, the Neutral default, lossy level, and fps caps', async () => {
   const { context, extensionId } = await launchWithExtension(profileDir());
   try {
     const page = await context.newPage();
@@ -87,17 +102,19 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     const oledRadio = themeGroup.getByRole('radio', { name: 'OLED', exact: true });
     const neutralRadio = themeGroup.getByRole('radio', { name: 'Aubergine Neutral' });
     const legacyRadio = themeGroup.getByRole('radio', { name: 'Legacy Slate' });
+    const tealRadio = themeGroup.getByRole('radio', { name: 'Teal Slate' });
     const slider = page.getByRole('slider', { name: 'Lossy compression' });
     const matchFps = page.getByRole('combobox', { name: 'Match source' });
     const balancedFps = page.getByRole('combobox', { name: 'Balanced' });
     const compactFps = page.getByRole('combobox', { name: 'Compact' });
     const appearance = page.getByRole('radiogroup', { name: 'Appearance' });
 
-    // Dark default: all three palettes with Aubergine Neutral selected everywhere.
-    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    // Dark default: all four palettes with Aubergine Neutral selected everywhere.
+    await expect(themeGroup.getByRole('radio')).toHaveCount(4);
     await expect(neutralRadio).toBeChecked();
     await expect(oledRadio).not.toBeChecked();
     await expect(legacyRadio).not.toBeChecked();
+    await expect(tealRadio).not.toBeChecked();
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
     await expect(page.getByText(OLED_LIGHT_NOTE)).toHaveCount(0);
     await expect(slider).toHaveValue('30');
@@ -135,6 +152,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
       OLED: { background: OLED_DARK_BG, accent: 'rgb(166, 124, 192)' },
       'Aubergine Neutral': { background: NEUTRAL_DARK_BG, accent: 'rgb(166, 124, 192)' },
       'Legacy Slate': { background: LEGACY_DARK_BG, accent: 'rgb(108, 182, 255)' },
+      'Teal Slate': { background: LEGACY_DARK_BG, accent: TEAL_DARK_ACCENT },
     });
 
     // Pinning Light hides OLED, checks Neutral, and shows Neutral's light colors.
@@ -142,10 +160,11 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await appearance.locator('label[title="Light"]').click();
     await expect(appearance.getByRole('radio', { name: 'Light' })).toBeChecked();
     await expect.poll(() => popupStorage(page, THEME_STORAGE_KEY)).toBe('light');
-    await expect(themeGroup.getByRole('radio')).toHaveCount(2);
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
     await expect(oledRadio).toHaveCount(0);
     await expect(neutralRadio).toBeChecked();
     await expect(legacyRadio).not.toBeChecked();
+    await expect(tealRadio).not.toBeChecked();
     await expect(page.getByText(OLED_LIGHT_NOTE)).toBeVisible();
     expect(await rootAttribute(page, 'data-prygif-palette')).toBe('oled');
     expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBe('oled');
@@ -155,7 +174,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     // Back to Dark: OLED returns as the stored selection.
     await appearance.locator('label[title="Dark"]').click();
     await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked();
-    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(themeGroup.getByRole('radio')).toHaveCount(4);
     await expect(oledRadio).toBeChecked();
     await expect(neutralRadio).not.toBeChecked();
     await expect(page.getByText(OLED_LIGHT_NOTE)).toHaveCount(0);
@@ -167,7 +186,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     expect(await rootAttribute(page, 'data-prygif-palette')).toBe('oled');
     expect(await rootAttribute(page, 'data-prygif-theme')).toBe('dark');
     await gear.click();
-    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(themeGroup.getByRole('radio')).toHaveCount(4);
     await expect(oledRadio).toBeChecked();
 
     // Legacy Slate is shared across modes.
@@ -178,15 +197,58 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
 
     await appearance.locator('label[title="Light"]').click();
-    await expect(themeGroup.getByRole('radio')).toHaveCount(2);
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
     await expect(legacyRadio).toBeChecked();
     await expect(neutralRadio).not.toBeChecked();
     await expect.poll(() => background(page)).toBe(LEGACY_LIGHT_BG);
 
     await appearance.locator('label[title="Dark"]').click();
-    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(themeGroup.getByRole('radio')).toHaveCount(4);
     await expect(legacyRadio).toBeChecked();
     await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
+
+    // Teal Slate shares Legacy Slate's neutrals in both modes and swaps only the accent pair.
+    await tealRadio.check();
+    await expect(tealRadio).toBeChecked();
+    await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('teal-slate');
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('teal-slate');
+    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
+    expect(await selectedPaletteStyle(page)).toEqual({
+      background: TEAL_DARK_SOFT,
+      accent: TEAL_DARK_ACCENT,
+    });
+
+    await appearance.locator('label[title="Light"]').click();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(tealRadio).toBeChecked();
+    await expect(legacyRadio).not.toBeChecked();
+    await expect.poll(() => background(page)).toBe(LEGACY_LIGHT_BG);
+    expect(await selectedPaletteStyle(page)).toEqual({
+      background: TEAL_LIGHT_SOFT,
+      accent: TEAL_LIGHT_ACCENT,
+    });
+
+    // Reload with Teal Slate stored and Light pinned; boot keeps the teal palette.
+    await page.reload();
+    await expect.poll(() => background(page)).toBe(LEGACY_LIGHT_BG);
+    expect(await rootAttribute(page, 'data-prygif-palette')).toBe('teal-slate');
+    expect(await rootAttribute(page, 'data-prygif-theme')).toBe('light');
+    await gear.click();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(tealRadio).toBeChecked();
+    expect(await selectedPaletteStyle(page)).toEqual({
+      background: TEAL_LIGHT_SOFT,
+      accent: TEAL_LIGHT_ACCENT,
+    });
+
+    await appearance.locator('label[title="Dark"]').click();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(4);
+    await expect(tealRadio).toBeChecked();
+    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
+    expect(await selectedPaletteStyle(page)).toEqual({
+      background: TEAL_DARK_SOFT,
+      accent: TEAL_DARK_ACCENT,
+    });
 
     // Selecting the default Neutral clears the palette key and uses the Neutral dark background.
     await neutralRadio.check();
@@ -227,7 +289,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
 
     await gear.click();
-    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(themeGroup.getByRole('radio')).toHaveCount(4);
     await expect(neutralRadio).toBeChecked();
     await expect(oledRadio).not.toBeChecked();
     await expect(slider).toHaveValue('22');

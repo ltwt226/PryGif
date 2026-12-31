@@ -7,7 +7,9 @@
     }
     const storedPalette = storage.getItem('prygif.palette.v1');
     const palette =
-      storedPalette === 'oled' || storedPalette === 'legacy-slate'
+      storedPalette === 'oled' ||
+      storedPalette === 'legacy-slate' ||
+      storedPalette === 'teal-slate'
         ? storedPalette
         : 'aubergine-neutral';
     document.documentElement.setAttribute('data-prygif-palette', palette);
