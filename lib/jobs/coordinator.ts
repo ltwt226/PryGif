@@ -268,14 +268,29 @@ export class JobCoordinator {
       }
     }
 
+    await this.closeStaleOffscreenIfSafe(status, saveFlowRan, dispatchedJobId);
     const finalState = await this.deps.loadState();
-    if (
-      dispatchedJobId === null &&
-      (isStaleOffscreen(status, finalState.jobs) || (saveFlowRan && status === null))
-    ) {
-      await this.closeOffscreenBestEffort();
-    }
     await this.deps.setBadge(badgeForJobs(finalState.jobs));
+  }
+
+  // Stale-offscreen cleanup must never close a document that an in-flight
+  // dispatch or save owns: the recovery loop deliberately skips those jobs, so
+  // they remain non-terminal. Serialize the close against startJob and
+  // re-check fresh state (and in-flight ownership) under the start gate.
+  private async closeStaleOffscreenIfSafe(
+    status: OffscreenStatus | null,
+    saveFlowRan: boolean,
+    dispatchedJobId: string | null,
+  ): Promise<void> {
+    if (dispatchedJobId !== null) return;
+    if (this.dispatching.size > 0 || this.savesInFlight.size > 0) return;
+    await this.startGate.run(async () => {
+      if (this.dispatching.size > 0 || this.savesInFlight.size > 0) return;
+      const latest = await this.deps.loadState();
+      if (latest.jobs.some(job => !isTerminalState(job.state))) return;
+      if (!saveFlowRan && !isStaleOffscreen(status, latest.jobs)) return;
+      await this.closeOffscreenBestEffort();
+    });
   }
 
   async setPreset(preset: PresetId): Promise<SimpleResponse> {
@@ -574,63 +589,75 @@ export class JobCoordinator {
   }
 
   private async dispatchJob(jobId: string): Promise<StartJobResponse> {
-    const transition = await this.stateGate.run<
-      { error: string; job?: JobRecord } | { error: null; job: JobRecord }
-    >(async () => {
-      const state = await this.deps.loadState();
-      const index = state.jobs.findIndex(job => job.id === jobId);
-      const current = index === -1 ? undefined : state.jobs[index];
-      if (!current) {
-        return { error: 'The queued job could not be found.' };
-      }
-      if (current.state !== 'queued') {
-        return { error: 'The job is no longer queued.', job: current };
-      }
-
-      const now = this.deps.now();
-      const fetchingJob: JobRecord = {
-        ...current,
-        state: 'fetching',
-        startedAt: now,
-        updatedAt: now,
-      };
-      const jobs = state.jobs.slice();
-      jobs[index] = fetchingJob;
-      await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
-      return { error: null, job: fetchingJob };
-    });
-
-    if (transition.error !== null) {
-      return transition.job
-        ? { ok: false, code: 'failed', error: transition.error, job: transition.job }
-        : { ok: false, code: 'failed', error: transition.error };
-    }
-    const fetchingJob = transition.job;
-
+    // Mark the job as in-flight before the queued -> fetching write so a
+    // concurrent reconcile can never observe the fetching record without
+    // seeing its owner.
     this.dispatching.add(jobId);
-    let response: OffscreenRunResponse;
     try {
-      await this.deps.ensureOffscreen();
-      response = await this.deps.runOffscreen(fetchingJob);
-    } catch (error) {
-      this.dispatching.delete(jobId);
-      return this.failStart(jobId, errorMessage(error, DEFAULT_START_ERROR));
-    }
-    this.dispatching.delete(jobId);
-    if (!response.ok) {
-      return this.failStart(jobId, nonEmptyMessage(response.error) ?? DEFAULT_START_ERROR);
-    }
+      const transition = await this.stateGate.run<
+        { error: string; job?: JobRecord } | { error: null; job: JobRecord }
+      >(async () => {
+        const state = await this.deps.loadState();
+        const index = state.jobs.findIndex(job => job.id === jobId);
+        const current = index === -1 ? undefined : state.jobs[index];
+        if (!current) {
+          return { error: 'The queued job could not be found.' };
+        }
+        if (current.state !== 'queued') {
+          return { error: 'The job is no longer queued.', job: current };
+        }
 
-    const latest = (await this.deps.loadState()).jobs.find(job => job.id === jobId);
-    if (latest && isTerminalState(latest.state)) {
-      return {
-        ok: false,
-        code: 'failed',
-        error: latest.error?.message ?? 'The job is no longer running.',
-        job: latest,
-      };
+        const now = this.deps.now();
+        const fetchingJob: JobRecord = {
+          ...current,
+          state: 'fetching',
+          startedAt: now,
+          updatedAt: now,
+        };
+        const jobs = state.jobs.slice();
+        jobs[index] = fetchingJob;
+        await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
+        return { error: null, job: fetchingJob };
+      });
+
+      if (transition.error !== null) {
+        return transition.job
+          ? { ok: false, code: 'failed', error: transition.error, job: transition.job }
+          : { ok: false, code: 'failed', error: transition.error };
+      }
+      const fetchingJob = transition.job;
+
+      let response: OffscreenRunResponse;
+      try {
+        await this.deps.ensureOffscreen();
+        response = await this.deps.runOffscreen(fetchingJob);
+      } catch (error) {
+        return this.failStart(jobId, errorMessage(error, DEFAULT_START_ERROR));
+      }
+      if (!response.ok) {
+        return this.failStart(jobId, nonEmptyMessage(response.error) ?? DEFAULT_START_ERROR);
+      }
+
+      const latest = (await this.deps.loadState()).jobs.find(job => job.id === jobId);
+      if (latest && latest.state === 'done') {
+        return { ok: true, job: latest };
+      }
+      if (latest && isTerminalState(latest.state)) {
+        return {
+          ok: false,
+          code: 'failed',
+          error:
+            latest.error?.message ??
+            (latest.state === 'cancelled'
+              ? 'The job was cancelled.'
+              : 'The job is no longer running.'),
+          job: latest,
+        };
+      }
+      return { ok: true, job: latest ?? fetchingJob };
+    } finally {
+      this.dispatching.delete(jobId);
     }
-    return { ok: true, job: latest ?? fetchingJob };
   }
 
   private async failStart(jobId: string, message: string): Promise<StartJobResponse> {

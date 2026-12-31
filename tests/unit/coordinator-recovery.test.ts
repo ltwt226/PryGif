@@ -1090,7 +1090,159 @@ describe('reconcile: in-flight handler protection', () => {
   });
 });
 
+describe('reconcile: stale offscreen cleanup', () => {
+  it('does not close an idle offscreen document while a start dispatch is in flight', async () => {
+    const h = createHarness();
+    const run = deferred<OffscreenRunResponse>();
+    let started!: () => void;
+    const runStarted = new Promise<void>(resolve => {
+      started = resolve;
+    });
+    h.mocks.runOffscreen.mockImplementationOnce(() => {
+      started();
+      return run.promise;
+    });
+    h.mocks.getOffscreenStatus.mockResolvedValueOnce({ state: 'idle' });
+
+    const startPromise = h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: MEDIA,
+    });
+    await runStarted;
+
+    await h.coordinator.reconcile();
+
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
+    expect(h.lastBadge()).toBe('busy');
+
+    run.resolve({ ok: true });
+    const response = await startPromise;
+
+    expect(response.ok).toBe(true);
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.mocks.ensureOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
+  });
+
+  it('does not close an idle offscreen document while a save is in flight', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'job-1' })]));
+    const wait = deferred<{ savedName?: string }>();
+    h.mocks.waitForDownload.mockReturnValueOnce(wait.promise);
+    h.mocks.getOffscreenStatus.mockResolvedValueOnce({ state: 'idle' });
+
+    const resultPromise = h.coordinator.handleResult('job-1', RESULT);
+    await until(() => h.mocks.waitForDownload.mock.calls.length === 1);
+
+    await h.coordinator.reconcile();
+
+    expect(h.stored.jobs[0]).toMatchObject({ state: 'saving', downloadId: 77 });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
+    expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
+    expect(h.lastBadge()).toBe('busy');
+
+    wait.resolve({ savedName: 'xgif-x.gif' });
+    await resultPromise;
+
+    expect(h.stored.jobs[0]).toMatchObject({
+      state: 'done',
+      downloadId: 77,
+      savedName: 'xgif-x.gif',
+    });
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).toEqual(['busy', 'done']);
+  });
+
+  it('does not close a stale idle document after a concurrent start dispatched a new job', async () => {
+    const h = createHarness(stateWith([jobAt('done', { id: 'done-1' })]));
+    const baseSave = h.mocks.saveState.getMockImplementation()!;
+    const queuedSaved = deferred<void>();
+    const releaseQueuedSave = deferred<void>();
+    h.mocks.saveState.mockImplementation(async state => {
+      await baseSave(state);
+      if (state.jobs[0]?.state === 'queued') {
+        queuedSaved.resolve();
+        await releaseQueuedSave.promise;
+      }
+    });
+    h.mocks.getOffscreenStatus.mockResolvedValue({ state: 'idle' });
+
+    const startPromise = h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: MEDIA,
+    });
+    await queuedSaved.promise;
+
+    const reconcilePromise = h.coordinator.reconcile();
+    // Let reconcile reach the start-gate wait while startJob still holds it.
+    for (let i = 0; i < 50; i += 1) await Promise.resolve();
+    releaseQueuedSave.resolve();
+
+    const [start] = await Promise.all([startPromise, reconcilePromise]);
+
+    expect(start.ok).toBe(true);
+    expect(h.stored.jobs.map(job => [job.id, job.state])).toEqual([
+      ['job-1', 'fetching'],
+      ['done-1', 'done'],
+    ]);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.mocks.ensureOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
+    expect(h.lastBadge()).toBe('busy');
+  });
+
+  it('still closes an idle stale document when only terminal jobs remain and nothing is in flight', async () => {
+    const done = jobAt('done', { id: 'done-1' });
+    const h = createHarness(stateWith([done]));
+    h.mocks.getOffscreenStatus.mockResolvedValueOnce({ state: 'idle' });
+
+    await h.coordinator.reconcile();
+
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.mocks.runOffscreen).not.toHaveBeenCalled();
+    expect(h.badgeCalls()).toEqual(['idle']);
+  });
+});
+
 describe('start and cancel interleaving', () => {
+  it('reports success when the job finishes before the dispatch response returns', async () => {
+    const h = createHarness();
+    const run = deferred<OffscreenRunResponse>();
+    h.mocks.runOffscreen.mockReturnValueOnce(run.promise);
+
+    const startPromise = h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: MEDIA,
+    });
+    await until(() => h.mocks.runOffscreen.mock.calls.length === 1);
+
+    // The offscreen result and save complete while runOffscreen is still pending.
+    await h.coordinator.handleResult('job-1', RESULT);
+    expect(h.stored.jobs[0]).toMatchObject({ state: 'done', downloadId: 77 });
+
+    run.resolve({ ok: true });
+    const response = await startPromise;
+
+    expect(response.ok).toBe(true);
+    if (!response.ok) throw new Error('Expected ok response');
+    expect(response.job).toMatchObject({
+      id: 'job-1',
+      state: 'done',
+      downloadId: 77,
+      savedName: 'xgif-x.gif',
+    });
+    expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).toEqual(['busy', 'done']);
+  });
+
   it('does not dispatch a queued job that was cancelled before dispatch began', async () => {
     const h = createHarness();
     const baseSave = h.mocks.saveState.getMockImplementation()!;
