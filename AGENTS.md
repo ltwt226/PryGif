@@ -84,4 +84,5 @@ npm.cmd run prepare:assets  # copy FFmpeg.wasm and gifsicle worker into public/
 - `docs/superpowers/specs/2026-12-31-xgif-design.md`: the approved technical design.
 - `docs/superpowers/plans/2026-12-31-xgif-implementation.md`: the task-by-task implementation plan for v1.
 - `docs/superpowers/specs/2026-12-31-popup-theme-design.md` and `docs/superpowers/plans/2026-12-31-popup-theme.md`: approved design and implementation plan for the popup theme.
+- `docs/themes.md`: theme catalog for future selectable themes — current Aubergine, Aubergine Neutral (neutral-black background carbon copy), and the pre-overhaul Legacy Slate theme; includes full copy-paste token pairs and contrast notes.
 - `docs/decisions.md`: decision log. Add an entry whenever a real choice gets made.
