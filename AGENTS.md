@@ -76,6 +76,7 @@ npm.cmd run prepare:assets  # copy FFmpeg.wasm and gifsicle worker into public/
 ## Docs
 
 - `README.md`: human overview, current status, development commands, and docs index.
+- `docs/agent.md`: detailed engineering handbook for agents — settled decisions, architecture contracts, pipeline/test landmines, and known debt.
 - `docs/product-brief.md`: problem, current manual workflow, known requirements, open questions.
 - `docs/superpowers/specs/2026-12-31-xgif-design.md`: the approved technical design.
 - `docs/superpowers/plans/2026-12-31-xgif-implementation.md`: the task-by-task implementation plan for v1.

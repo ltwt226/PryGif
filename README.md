@@ -49,3 +49,4 @@ To try the production build in Brave: run `npm run build`, then `npm run verify:
 - [Implementation plan](docs/superpowers/plans/2026-12-31-xgif-implementation.md): task-by-task build plan for v1.
 - [Decisions](docs/decisions.md): choices made so far, as the project takes shape.
 - [Agent notes](AGENTS.md): project layout, commands, and guardrails for AI coding agents working in this repo.
+- [Agent handbook](docs/agent.md): detailed engineering decisions, architecture contracts, pipeline/test landmines, and known debt.
