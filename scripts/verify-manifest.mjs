@@ -18,6 +18,12 @@ const EXPECTED_HOST_PERMISSIONS = [
 ];
 const EXPECTED_CSP =
   "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';";
+const EXPECTED_CONTENT_SCRIPT_MATCHES = [
+  'https://x.com/*',
+  'https://www.x.com/*',
+  'https://twitter.com/*',
+  'https://www.twitter.com/*',
+];
 
 const errors = [];
 
@@ -52,6 +58,85 @@ function checkStringSet(label, actual, expected) {
       (missing.length ? `; missing ${JSON.stringify(missing)}` : '') +
       (extra.length ? `; unexpected ${JSON.stringify(extra)}` : '') +
       ')',
+  );
+}
+
+/** Fails closed unless the manifest has exactly the hook + relay content scripts. */
+function checkContentScripts(manifest) {
+  const contentScripts = manifest.content_scripts;
+  if (!Array.isArray(contentScripts)) {
+    errors.push(`content_scripts must be an array (got ${describe(contentScripts)})`);
+    return;
+  }
+  check(
+    contentScripts.length === 2,
+    `content_scripts must contain exactly 2 entries (got ${contentScripts.length})`,
+  );
+
+  let hookEntries = 0;
+  let relayEntries = 0;
+
+  contentScripts.forEach((entry, index) => {
+    const label = `content_scripts[${index}]`;
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      errors.push(`${label} must be an object (got ${describe(entry)})`);
+      return;
+    }
+    checkStringSet(`${label}.matches`, entry.matches, EXPECTED_CONTENT_SCRIPT_MATCHES);
+    check(
+      entry.run_at === 'document_start',
+      `${label}.run_at must be "document_start" (got ${describe(entry.run_at)})`,
+    );
+    check(
+      entry.all_frames === undefined || entry.all_frames === false,
+      `${label}.all_frames must be absent or false (got ${describe(entry.all_frames)})`,
+    );
+    check(
+      entry.css === undefined,
+      `${label}.css must not be present (content scripts inject no styles; got ${describe(entry.css)})`,
+    );
+    if (!isStringArray(entry.js) || entry.js.length === 0) {
+      errors.push(`${label}.js must be a non-empty array of strings (got ${describe(entry.js)})`);
+      return;
+    }
+    check(
+      entry.js.length === 1,
+      `${label}.js must contain exactly one script (got ${JSON.stringify(entry.js)})`,
+    );
+    for (const script of entry.js) {
+      check(
+        existsSync(path.join(OUTPUT_DIR, script)),
+        `${label}.js file ${JSON.stringify(script)} must exist in ${OUTPUT_DIR}`,
+      );
+    }
+
+    const mainScript = entry.js[0];
+    if (mainScript.includes('xgif-hook')) {
+      hookEntries += 1;
+      check(
+        entry.world === 'MAIN',
+        `${label} (xgif-hook) must have world "MAIN" (got ${describe(entry.world)})`,
+      );
+    } else if (mainScript.includes('xgif-relay')) {
+      relayEntries += 1;
+      check(
+        entry.world === undefined || entry.world === 'ISOLATED',
+        `${label} (xgif-relay) must not run in the MAIN world (got ${describe(entry.world)})`,
+      );
+    } else {
+      errors.push(
+        `${label}.js[0] must reference xgif-hook or xgif-relay (got ${describe(mainScript)})`,
+      );
+    }
+  });
+
+  check(
+    hookEntries === 1,
+    `content_scripts must contain exactly one xgif-hook entry (got ${hookEntries})`,
+  );
+  check(
+    relayEntries === 1,
+    `content_scripts must contain exactly one xgif-relay entry (got ${relayEntries})`,
   );
 }
 
@@ -99,6 +184,8 @@ check(
   `content_security_policy.extension_pages must be ${JSON.stringify(EXPECTED_CSP)} ` +
     `(got ${describe(manifest.content_security_policy?.extension_pages)})`,
 );
+
+checkContentScripts(manifest);
 
 const bridgePath = path.join(OUTPUT_DIR, 'bridge.html');
 check(!existsSync(bridgePath), `${bridgePath} must not exist in the production build`);
