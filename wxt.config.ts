@@ -1,11 +1,12 @@
 import { defineConfig } from 'wxt';
 
+const e2e = process.env.XGIF_E2E === '1';
+
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   // WXT 0.21 requires `vite` to be a function of the build env.
-  // Task 9 will switch this to the env-driven XGIF_E2E flag for e2e builds.
   vite: () => ({
-    define: { __XGIF_E2E__: 'false' },
+    define: { __XGIF_E2E__: JSON.stringify(e2e) },
   }),
   manifest: {
     name: 'XGif',
@@ -19,6 +20,7 @@ export default defineConfig({
       'https://www.twitter.com/*',
       'https://video.twimg.com/*',
       'https://pbs.twimg.com/*',
+      ...(e2e ? ['http://127.0.0.1/*'] : []),
     ],
     content_security_policy: {
       extension_pages:

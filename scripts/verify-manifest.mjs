@@ -1,7 +1,7 @@
 // Build-time guard for the production MV3 manifest.
 // Reads .output/chrome-mv3/manifest.json and fails unless the built
 // extension matches the approved permission, host, and CSP contract.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const OUTPUT_DIR = path.resolve('.output/chrome-mv3');
@@ -187,8 +187,31 @@ check(
 
 checkContentScripts(manifest);
 
-const bridgePath = path.join(OUTPUT_DIR, 'bridge.html');
-check(!existsSync(bridgePath), `${bridgePath} must not exist in the production build`);
+// E2E-only artifacts and compile-time flags must never leak into production.
+for (const artifact of ['bridge.html', 'bridge.js']) {
+  const artifactPath = path.join(OUTPUT_DIR, artifact);
+  check(!existsSync(artifactPath), `${artifactPath} must not exist in the production build`);
+}
+
+function listFiles(dir) {
+  if (!existsSync(dir)) return [];
+  const files = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const entryPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...listFiles(entryPath));
+    else if (entry.isFile()) files.push(entryPath);
+  }
+  return files;
+}
+
+for (const file of listFiles(OUTPUT_DIR)) {
+  if (!/\.(?:js|html)$/i.test(file)) continue;
+  const contents = readFileSync(file, 'utf8');
+  check(
+    !contents.includes('__XGIF_E2E__'),
+    `${path.relative(OUTPUT_DIR, file)} must not contain the __XGIF_E2E__ identifier in the production build`,
+  );
+}
 
 if (errors.length > 0) {
   console.error('manifest check FAILED:');

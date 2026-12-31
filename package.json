@@ -9,14 +9,21 @@
   },
   "scripts": {
     "dev": "wxt",
-    "build": "wxt build",
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "build": "node scripts/prepare-assets.mjs && wxt build",
+    "build:e2e": "node scripts/prepare-e2e-build.mjs",
+    "fixtures:e2e": "node scripts/fetch-e2e-fixture.mjs",
     "compile": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "npm run build && playwright test",
+    "test:e2e": "npm run build:e2e && playwright test",
     "verify:manifest": "node scripts/verify-manifest.mjs",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
+    "@ffmpeg/core": "^0.13.0",
+    "@ffmpeg/ffmpeg": "^0.13.0",
+    "@ffmpeg/util": "^0.13.0",
+    "gifsicle-wasm-browser": "^1.5.19",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
