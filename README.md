@@ -8,7 +8,7 @@ A simple way to grab a video or GIF from an X post while browsing in Brave, and 
 
 v1 is implemented as a pure Brave extension built with TypeScript, WXT, and React, converting locally with FFmpeg.wasm (two-pass palette) and gifsicle.wasm in an offscreen document. Automated checks pass: TypeScript compile, the Vitest unit suite, the production build with manifest guard, and the Playwright e2e suite against the installed Brave.
 
-**Manual smoke in real, logged-in Brave is still pending.** Until that pass is recorded with the user, the real-X workflow (GIF and video posts, media picker, scope notice, long-clip warning, presets, popup close/reopen, cancel, Show in folder, dismiss) is verified by automated tests only, not by hand.
+**Manual smoke in real, logged-in Brave:** after loading the production build in their logged-in Brave, the user tried it and reported it working (informal pass; not every edge case on the full checklist—multi-media picker, >60 s warning, every preset, cancel, etc.—was individually confirmed by hand). Automated unit/e2e tests cover the underlying logic and flows; see `docs/decisions.md`.
 
 ## The idea in one breath
 

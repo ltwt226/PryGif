@@ -2,7 +2,7 @@
 
 ## Project state
 
-- **v1 implementation is complete** and the automated checks pass (TypeScript compile, Vitest unit suite, production build + manifest guard, and Playwright e2e against the installed Brave). **Manual smoke in real, logged-in Brave is still pending** with the user/controller; do not claim it passed until outcomes are recorded.
+- **v1 implementation is complete** and the automated checks pass (TypeScript compile, Vitest unit suite, production build + manifest guard, and Playwright e2e against the installed Brave). **Manual smoke in real, logged-in Brave:** the user tried the production build in their logged-in Brave and reported it working (informal pass; not every edge case on the full checklist was individually confirmed by hand; see `docs/decisions.md`).
 - Delivery shape and implementation stack are chosen and validated by the feasibility spike: a pure Brave extension with local, in-browser conversion (TypeScript + WXT + React; FFmpeg.wasm + gifsicle.wasm in an offscreen document, two-pass palette, gifsicle `-O2 --lossy=30`). The design is approved at `docs/superpowers/specs/2026-12-31-xgif-design.md`; the task-by-task plan is at `docs/superpowers/plans/2026-12-31-xgif-implementation.md`.
 - Package manager is npm (`package-lock.json`). Node >= 22 is required (WXT 0.21); on this Windows machine Node is at `C:\Program Files\nodejs`. Target browser is Brave desktop on Windows.
 
