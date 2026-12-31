@@ -353,7 +353,7 @@ describe('SettingsView frame-rate caps', () => {
 
     expect(match).toHaveValue('source');
     expect(balanced).toHaveValue('15');
-    expect(compact).toHaveValue('15');
+    expect(compact).toHaveValue('12');
     expect(within(match).getAllByRole('option').map(option => [option.getAttribute('value'), option.textContent])).toEqual([
       ['source', 'Source'],
       ...FPS_CAP_VALUES.map(value => [String(value), `${value} fps`]),

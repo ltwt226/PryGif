@@ -220,7 +220,7 @@ describe('App settings', () => {
     expect(balanced).toHaveValue('12');
     const expected: ConversionSettings = {
       lossy: 30,
-      fpsCaps: { 'match-source': null, balanced: 12, compact: 15 },
+      fpsCaps: { 'match-source': null, balanced: 12, compact: 12 },
     };
     expect(sentMessages('XGIF_SET_SETTINGS')).toEqual([
       { type: 'XGIF_SET_SETTINGS', settings: expected },

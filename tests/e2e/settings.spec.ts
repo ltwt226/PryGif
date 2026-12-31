@@ -103,7 +103,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect(slider).toHaveValue('30');
     await expect(matchFps).toHaveValue('source');
     await expect(balancedFps).toHaveValue('15');
-    await expect(compactFps).toHaveValue('15');
+    await expect(compactFps).toHaveValue('12');
     await expectPopupToFit(page);
 
     // OLED is selectable in dark and turns the canvas pure black; swatches stay scoped.
@@ -248,7 +248,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect(slider).toHaveValue('30');
     await expect(matchFps).toHaveValue('source');
     await expect(balancedFps).toHaveValue('15');
-    await expect(compactFps).toHaveValue('15');
+    await expect(compactFps).toHaveValue('12');
     await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
     expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
@@ -257,7 +257,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect.poll(() => storedSettings(page)).toEqual({
       version: 1,
       lossy: 30,
-      fpsCaps: { 'match-source': null, balanced: 15, compact: 15 },
+      fpsCaps: { 'match-source': null, balanced: 15, compact: 12 },
     });
 
     await page.getByRole('button', { name: 'Back' }).click();
@@ -273,7 +273,7 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect.poll(() => storedSettings(page)).toEqual({
       version: 1,
       lossy: 30,
-      fpsCaps: { 'match-source': null, balanced: 15, compact: 15 },
+      fpsCaps: { 'match-source': null, balanced: 15, compact: 12 },
     });
   } finally {
     await context.close();

@@ -21,7 +21,7 @@ type UnknownRecord = Record<string, unknown>;
 const DEFAULT_FPS_CAPS: Record<PresetId, number | null> = {
   'match-source': null,
   balanced: 15,
-  compact: 15,
+  compact: 12,
 };
 
 export function createDefaultSettings(): ConversionSettings {

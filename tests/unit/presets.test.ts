@@ -13,7 +13,7 @@ describe('presets', () => {
   it('defaults to match-source and lists the three presets in order', () => {
     expect(DEFAULT_PRESET).toBe('match-source');
     expect(PRESET_LIST.map(p => [p.id, p.maxShortSide, p.maxFps])).toEqual([
-      ['match-source', 1080, null], ['balanced', 720, 15], ['compact', 480, 15],
+      ['match-source', 1080, null], ['balanced', 720, 15], ['compact', 480, 12],
     ]);
     expect(PRESETS['match-source'].label).toBe('Match source');
     expect(PRESETS.balanced.label).toBe('Balanced');
@@ -56,9 +56,9 @@ describe('computeOutputPlan', () => {
 
   it('rounds dimensions for compact without upscaling', () => {
     expect(computeOutputPlan({ width: 1080, height: 1920, durationSec: 5, fps: 30 }, 'compact'))
-      .toEqual({ width: 480, height: 853, fps: 15, scaleFilter: 'scale=480:853:flags=lanczos', fpsFilter: 'fps=15' }); // Math.round, never upscale
+      .toEqual({ width: 480, height: 853, fps: 12, scaleFilter: 'scale=480:853:flags=lanczos', fpsFilter: 'fps=12' }); // Math.round, never upscale
     expect(computeOutputPlan({ width: 640, height: 360, durationSec: 5, fps: 30 }, 'compact'))
-      .toEqual({ width: 640, height: 360, fps: 15, fpsFilter: 'fps=15' });
+      .toEqual({ width: 640, height: 360, fps: 12, fpsFilter: 'fps=12' });
   });
 
   it('applies a custom fps cap to match-source and leaves lower source fps alone', () => {
@@ -145,6 +145,7 @@ describe('formatPresetHint', () => {
     expect(formatPresetHint('match-source', 24)).toBe('≤1080p · ≤24 fps');
     expect(formatPresetHint('balanced', 15)).toBe('≤720p · ≤15 fps');
     expect(formatPresetHint('balanced', null)).toBe('source fps · ≤720p short side');
+    expect(formatPresetHint('compact', PRESETS.compact.maxFps)).toBe('≤480p · ≤12 fps');
     expect(formatPresetHint('compact', 8)).toBe('≤480p · ≤8 fps');
   });
 
