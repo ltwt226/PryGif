@@ -3,7 +3,7 @@ import { PRESET_IDS, type OutputPlan, type PresetDef, type PresetId, type Source
 export const PRESETS: Record<PresetId, PresetDef> = {
   'match-source': { id: 'match-source', label: 'Match source', maxShortSide: 1080, maxFps: null },
   balanced: { id: 'balanced', label: 'Balanced', maxShortSide: 720, maxFps: 15 },
-  compact: { id: 'compact', label: 'Compact', maxShortSide: 480, maxFps: 15 },
+  compact: { id: 'compact', label: 'Compact', maxShortSide: 480, maxFps: 12 },
 };
 
 export const PRESET_LIST: readonly PresetDef[] = PRESET_IDS.map((id) => PRESETS[id]);

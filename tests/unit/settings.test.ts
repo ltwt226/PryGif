@@ -32,7 +32,7 @@ describe('conversion settings defaults and constants', () => {
     expect(FPS_CAP_VALUES).toEqual([30, 24, 20, 15, 12, 10, 8]);
     expect(DEFAULT_SETTINGS).toEqual({
       lossy: 30,
-      fpsCaps: { 'match-source': null, balanced: 15, compact: 15 },
+      fpsCaps: { 'match-source': null, balanced: 15, compact: 12 },
     });
   });
 
@@ -74,12 +74,12 @@ describe('normalizeSettings', () => {
       }),
     ).toEqual({
       lossy: 30,
-      fpsCaps: { 'match-source': null, balanced: 12, compact: 15 },
+      fpsCaps: { 'match-source': null, balanced: 12, compact: 12 },
     });
 
     expect(normalizeSettings({ lossy: 31, fpsCaps: null })).toEqual({
       lossy: 30,
-      fpsCaps: { 'match-source': null, balanced: 15, compact: 15 },
+      fpsCaps: { 'match-source': null, balanced: 15, compact: 12 },
     });
   });
 
@@ -125,7 +125,7 @@ describe('normalizeStoredSettings', () => {
     ]) {
       const expected =
         bad !== null && typeof bad === 'object' && !Array.isArray(bad) && (bad as { version?: unknown }).version === 1
-          ? { lossy: 30, fpsCaps: { 'match-source': null, balanced: 15, compact: 15 } }
+          ? { lossy: 30, fpsCaps: { 'match-source': null, balanced: 15, compact: 12 } }
           : DEFAULT_SETTINGS;
       expect(normalizeStoredSettings(bad)).toEqual(expected);
     }
@@ -184,7 +184,7 @@ describe('conversion snapshots', () => {
     });
     expect(createConversionSnapshot('compact', DEFAULT_SETTINGS)).toEqual({
       maxShortSide: 480,
-      maxFps: 15,
+      maxFps: 12,
       lossy: 30,
     });
   });
@@ -257,7 +257,7 @@ describe('resolveJobConversion', () => {
     });
     expect(resolveJobConversion({ preset: 'compact' })).toEqual({
       maxShortSide: 480,
-      maxFps: 15,
+      maxFps: 12,
       lossy: 30,
     });
   });
@@ -265,7 +265,7 @@ describe('resolveJobConversion', () => {
   it('ignores a malformed stored snapshot and falls back safely', () => {
     expect(
       resolveJobConversion({ preset: 'compact', conversion: { maxShortSide: 480, lossy: 99 } as never }),
-    ).toEqual({ maxShortSide: 480, maxFps: 15, lossy: 30 });
+    ).toEqual({ maxShortSide: 480, maxFps: 12, lossy: 30 });
   });
 });
 

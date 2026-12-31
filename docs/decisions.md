@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Compact preset default FPS cap changed to 12 (0.4.4)
+
+- **Compact now defaults to 12 fps instead of 15.** `DEFAULT_FPS_CAPS.compact = 12` and `PRESETS.compact.maxFps = 12`; Balanced remains 15 and Match source remains Source. Fresh/default settings and `Restore defaults` use Source / 15 / 12, and Quality hints show `≤480p · ≤12 fps` for a default Compact preset. `computeOutputPlan` uses 12 when no explicit cap is passed for Compact. **Only the default changes** — Compact still accepts every existing choice in Settings (`Source`, `30`, `24`, `20`, `15`, `12`, `10`, `8`).
+- **Scope and compatibility:** existing saved `xgif.settings.v1` values are not migrated (a user with saved Compact = 15 keeps 15 until they change it or hit Restore defaults), job snapshots remain untouched, and no storage schema, permission, or pipeline command format changes. Unit tests updated for defaults, snapshot/fallback, plan/hint output, Settings selects, popup hints, and the App payload; e2e `settings.spec.ts` now asserts Compact defaults to 12 and Restore defaults returns to Source / 15 / 12.
+- **Version bumped 0.4.3 → 0.4.4** (patch, default behavior tweak).
+
 ## 2026-12-31: Media picker label "X GIF" shortened to "GIF" (0.4.3)
 
 - **GIF media items now read `GIF` instead of `X GIF`.** `describeMediaItem` in `components/popup/MediaPicker.tsx` emits `GIF` for `animated_gif` items, matching the plain `Video` label for regular videos; duration, dimensions, and the best-variant line are unchanged. Reason: the extension is now PryGif and is dropping X-specific ties, so the label describes the media, not the source platform. Only UI copy and unit-test expectations changed; no data, storage, permission, or pipeline changes.

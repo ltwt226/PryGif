@@ -327,7 +327,7 @@ describe('PopupView single media, presets, and grab', () => {
     expect(ordered[2]).not.toBeChecked();
     expect(within(group).getByText('source fps · ≤1080p short side')).toBeInTheDocument();
     expect(within(group).getByText('≤720p · ≤15 fps')).toBeInTheDocument();
-    expect(within(group).getByText('≤480p · ≤15 fps')).toBeInTheDocument();
+    expect(within(group).getByText('≤480p · ≤12 fps')).toBeInTheDocument();
   });
 
   it.each([
