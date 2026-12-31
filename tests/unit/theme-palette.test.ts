@@ -96,6 +96,25 @@ function contrast(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function hueSaturation(hex: string): { hue: number; saturation: number } {
+  const channels = hex.replace('#', '').match(/../g)?.map(part => parseInt(part, 16) / 255);
+  if (!channels || channels.length !== 3) throw new Error(`Invalid color: ${hex}`);
+  const [red, green, blue] = channels as [number, number, number];
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const delta = max - min;
+  if (delta === 0) return { hue: 0, saturation: 0 };
+
+  let hue: number;
+  if (max === red) hue = 60 * (((green - blue) / delta) % 6);
+  else if (max === green) hue = 60 * ((blue - red) / delta + 2);
+  else hue = 60 * ((red - green) / delta + 4);
+  if (hue < 0) hue += 360;
+
+  const lightness = (max + min) / 2;
+  return { hue, saturation: delta / (1 - Math.abs(2 * lightness - 1)) };
+}
+
 function pair(palette: Palette, foreground: TokenName, background: TokenName, themeIndex: 0 | 1) {
   return [palette[foreground][themeIndex], palette[background][themeIndex]] as const;
 }
@@ -147,5 +166,18 @@ describe('popup theme palette', () => {
   it.each(DARK_UI_PAIRS)('keeps dark %s visible on %s', (foreground, background) => {
     const [fg, bg] = pair(palette, foreground, background, 1);
     expect(contrast(fg, bg), `dark: ${foreground} (${fg}) on ${background} (${bg})`).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the accent in the purple/plum hue family', () => {
+    for (const [themeIndex, theme] of [
+      [0, 'light'],
+      [1, 'dark'],
+    ] as const) {
+      const accent = palette.accent[themeIndex];
+      const { hue, saturation } = hueSaturation(accent);
+      expect(hue, `${theme} accent (${accent}) hue`).toBeGreaterThanOrEqual(290);
+      expect(hue, `${theme} accent (${accent}) hue`).toBeLessThanOrEqual(340);
+      expect(saturation, `${theme} accent (${accent}) saturation`).toBeGreaterThanOrEqual(0.35);
+    }
   });
 });

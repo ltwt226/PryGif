@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Popup accent switched from blue to plum (0.2.1)
+
+- **Accent tokens are now plum instead of blue.** `--xgif-accent` moves from `#0b63ce` / `#6cb6ff` to `#872e78` (light) / `#e39cd3` (dark), with `--xgif-accent-soft` moving from `#e8f1fd` / `#15283d` to `#faebf6` / `#351d30`. Those tokens drive the selected quality preset, selected media item, radio controls, and focus rings, so selection and focus states change together rather than giving quality a one-off color. The selected theme pill still uses inverse ink, not the accent.
+- **Hue pinned to purple/plum.** Both accent values sit around an OKLCH hue of 335° and pass the existing palette contrast tests. `theme-palette.test.ts` now also asserts the accent hue stays in 290–340° with saturation ≥ 0.35, so it cannot quietly drift back to blue or gray while still allowing future plum adjustments.
+- **Version bumped 0.2.0 → 0.2.1** (patch, visual tweak). No behavior, permission, storage, or background changes.
+
 ## 2026-12-31: Popup theme — Browser default, remembered Light/Dark overrides (0.2.0)
 
 - **Default: Browser.** With no stored theme preference (fresh install, existing installs, missing/invalid value), the popup uses Browser mode and follows Brave's UI light/dark theme live through `prefers-color-scheme` — not a one-time snapshot.
