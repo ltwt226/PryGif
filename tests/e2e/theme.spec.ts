@@ -69,6 +69,20 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
           height: rect.height,
         };
       }),
+      header: (() => {
+        const header = document.querySelector('.xgif-header')?.getBoundingClientRect();
+        const heading = document.querySelector('.xgif-heading')?.getBoundingClientRect();
+        const badge = document.querySelector('.xgif-badge')?.getBoundingClientRect();
+        const theme = document.querySelector('.xgif-theme')?.getBoundingClientRect();
+        return {
+          centerX: header ? header.left + header.width / 2 : 0,
+          headingRight: heading?.right ?? 0,
+          badgeCenterX: badge ? badge.left + badge.width / 2 : 0,
+          badgeLeft: badge?.left ?? 0,
+          badgeRight: badge?.right ?? 0,
+          themeLeft: theme?.left ?? 0,
+        };
+      })(),
     }));
     expect(layout.optionCount).toBe(3);
     expect(layout.documentWidth).toBeLessThanOrEqual(380);
@@ -80,6 +94,11 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
       expect(option.width).toBeGreaterThanOrEqual(24);
       expect(option.height).toBeGreaterThanOrEqual(24);
     }
+    expect(layout.header.centerX).toBeGreaterThan(0);
+    expect(layout.header.badgeCenterX).toBeGreaterThan(0);
+    expect(Math.abs(layout.header.badgeCenterX - layout.header.centerX)).toBeLessThanOrEqual(1);
+    expect(layout.header.headingRight).toBeLessThan(layout.header.badgeLeft);
+    expect(layout.header.badgeRight).toBeLessThan(layout.header.themeLeft);
 
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

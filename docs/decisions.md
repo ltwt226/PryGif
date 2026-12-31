@@ -2,6 +2,11 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: LOCAL ONLY badge centered in the header (0.2.4)
+
+- **Header is now a three-column grid.** `title/version` sits on the left, the `LOCAL ONLY` badge is centered in the header, and the theme toggle sits on the right. CSS: `grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)` with `column-gap: 8px`; the now-unneeded `xgif-header-main` wrapper was removed and `.xgif-theme` gets `justify-self: end`. With equal side columns the badge is centered relative to the header bar (measured 190px center in the 380px popup, within 1px).
+- **Layout guarded in Brave e2e.** The theme e2e test now asserts the badge center equals the header center within 1px and that the badge does not overlap the title or theme toggle. No behavior, theme, storage, or permission changes. Version bumped 0.2.3 → 0.2.4 (patch, header layout polish).
+
 ## 2026-12-31: Theme toggle uses icon-only controls (0.2.3)
 
 - **Browser / Light / Dark text is replaced by icons.** The header theme group is now icon-only: a monitor/display outline for Browser (follows the browser theme), a sun for Light, and a moon for Dark, drawn as 16px Lucide-style outline SVGs with `currentColor`. This supersedes the text labels of the 0.2.0 design; the radio group behavior, group label `Theme`, selected-state fill inversion, and focus outline are unchanged. Toggle width shrinks from ~135px to 94px (`28×26px` options inside the segmented frame).
