@@ -71,6 +71,7 @@ function makeView(overrides: Partial<PopupViewModel> = {}): PopupViewModel {
     job: null,
     actionError: null,
     starting: false,
+    version: '1.2.3',
     ...overrides,
   };
 }
@@ -107,6 +108,15 @@ function renderView(overrides: Partial<PopupViewModel> = {}, actions: Actions = 
   const view = makeView(overrides);
   return { view, actions, ...render(<PopupView view={view} actions={actions} />) };
 }
+
+describe('PopupView header', () => {
+  it('shows the extension version next to the title', () => {
+    renderView({ version: '1.2.3' });
+
+    expect(screen.getByRole('heading', { name: 'XGif' })).toBeInTheDocument();
+    expect(screen.getByText('v1.2.3')).toBeInTheDocument();
+  });
+});
 
 describe('PopupView page and extraction states', () => {
   it('shows the scope notice without Grab on unsupported pages', () => {

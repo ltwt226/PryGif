@@ -62,6 +62,7 @@ function foundView(overrides: Partial<PopupViewModel> = {}): PopupViewModel {
     selectedMediaIndex: 0,
     preset: 'match-source',
     job: null,
+    version: '1.2.3',
     actionError: null,
     starting: false,
     ...overrides,

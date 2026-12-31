@@ -38,7 +38,7 @@ npm.cmd run fixtures:e2e     # cache the e2e sample MP4 (one-time download)
 npm.cmd run test:e2e         # e2e build + Playwright against installed Brave
 ```
 
-To try the production build in Brave: run `npm run build`, then `npm run verify:manifest`, open `brave://extensions`, turn on Developer mode, and load `.output/chrome-mv3` unpacked.
+To try the production build in Brave: run `npm run build`, then `npm run verify:manifest`, open `brave://extensions`, turn on Developer mode, and load `.output/chrome-mv3` unpacked. The current version (`0.1.1` now) is shown both on `brave://extensions` and in the popup header (`v0.1.1`). Version lives only in `package.json`; bump it with `npm.cmd version patch --no-git-tag-version` (or `minor`/`major`), rebuild, and reload the extension.
 
 `npm run test:e2e` writes an E2E variant into `.output/chrome-mv3` (adds `http://127.0.0.1/*` host access and a test bridge page); run `npm run build && npm run verify:manifest` afterward so the production build is what remains there. `public/ffmpeg/` and `public/gifsicle-worker.js` are generated, gitignored engine assets copied during the build (`npm run prepare:assets`).
 

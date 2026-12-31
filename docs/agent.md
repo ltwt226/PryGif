@@ -10,7 +10,8 @@ Detailed engineering notes for AI agents and developers working on XGif. Keep th
 ## 1. Current state
 
 - **v1 implementation is complete** on `main` (merged via PR [#1](https://github.com/ltwt226/XGif/pull/1), merge commit `ef5d93d`).
-- **Automated checks on final tree:** TypeScript compile clean; Vitest **18 files / 296 tests**; production build + manifest guard pass; Playwright **9/9** (3 extraction, 2 pipeline, 4 job-flow) against installed Brave.
+- **Automated checks on final tree:** TypeScript compile clean; Vitest **18 files / 298 tests**; production build + manifest guard pass; Playwright **9/9** (3 extraction, 2 pipeline, 4 job-flow) against installed Brave.
+- **Version:** `package.json` is the sole source (`0.1.1` currently); WXT writes it into the built manifest and the popup header shows `v<version>`.
 - **Manual smoke:** the user loaded the production build in logged-in Brave, tried it briefly, and reported it working. This was an **informal pass** — the full edge-case checklist (multi-media picker, >60 s warning, every preset, cancel, Show in folder, dismiss, etc.) was not individually hand-confirmed. Automated tests cover the logic and e2e flows.
 - **Not published** to any extension store and no remote service exists. The repo is private; treat sharing/publishing as a new decision.
 - **The old `xgif-v1` branch/worktree may still exist locally** and is already merged into `main`. Do not base new work on it; work from up-to-date `main`.
@@ -32,6 +33,7 @@ These are product/architecture commitments; changing any of them requires a new 
 | Conversion | Two-pass FFmpeg.wasm palette workflow only: `palettegen=stats_mode=diff` → PNG palette → `paletteuse=dither=sierra2_4a`; `-loop 0 -an`. Never the single-pass `split` graph (OOMs at 1080p). |
 | Optimization | Exactly one gifsicle pass: `-O2 --lossy=30`. Never `-O3`, never other lossy values, never repeated optimization to chase a size. No strict size target; the old ~8 MB cap is deferred. |
 | Saving | Auto-save only the finished `.gif` to Brave's Downloads folder as `xgif-YYYY-MM-DD_HH-MM-SS.gif` (local 24h time). `saveAs: false`, `conflictAction: "uniquify"`. No subfolder, source video, or sidecar files. |
+| Versioning | `package.json` is the only version source; WXT derives `manifest.version` from it (never hardcode in `wxt.config.ts`). The popup header shows `v<version>` from `runtime.getManifest()`. Patch bump for fixes, minor for new features; `verify:manifest` asserts manifest matches `package.json`. |
 | Feedback | Popup: `Converting…` → `Optimizing…` → `Saved to Downloads` + filename + actual size + `Show in folder`; stays until dismissed, and a new grab replaces it (no stacked notifications). No fake percentages or system notifications. Toolbar badge shows busy/done/failed/idle. Closing popup does not cancel. |
 | Jobs | One active grab at a time; no queue UI/batch/shortcut in v1, but tracking is queue-friendly. Cancel allowed while queued/fetching/converting/optimizing (closes offscreen, shows `Stopped`, saves nothing); refused once `saving`. Long clips (>60 s known duration) warn with `Grab anyway`; never silently truncate. |
 | Scope limits | X only; not a downloader for other sites, not a media library/history UI, no paid APIs or hosted backend. |
@@ -115,6 +117,7 @@ Extension
 ## 7. Testing, builds, and environment
 
 - **Windows tooling:** Node 26 is at `C:\Program Files\nodejs` but may not be on the tool shell PATH. Prepend `$env:PATH = 'C:\Program Files\nodejs;' + $env:PATH` and use `npm.cmd` / `npx.cmd` if PowerShell blocks `npm.ps1`.
+- **Version bumps:** edit `package.json` (and `package-lock.json`'s root version, e.g. `npm.cmd version patch --no-git-tag-version`), rebuild, and update the current version in §1. The popup reads the built manifest version at runtime, so no UI copy needs editing; `verify:manifest` fails on drift.
 - **Brave:** `C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe` by default; override with `BRAVE_PATH`. Playwright does not download browsers. If Brave is absent e2e tests skip.
 - **Commands:** see root `AGENTS.md` and `README.md`. Core loop: `npm.cmd run compile`, `npm.cmd test`, `npm.cmd run build`, `npm.cmd run verify:manifest`, `npm.cmd run fixtures:e2e` (caches a 10 s 360p Big Buck Bunny MP4), `npm.cmd run test:e2e`.
 - **Build mode hazard:** `npm.cmd run test:e2e` / `build:e2e` writes the E2E variant into `.output/chrome-mv3` (adds `http://127.0.0.1/*` host permission, localhost source allowance, `bridge.html/js`). Always finish with `npm.cmd run build && npm.cmd run verify:manifest` so `.output` holds the production variant. `verify:manifest` asserts exact production permissions/host set, CSP, content scripts (`document_start`, hook `MAIN`, relay isolated), no bridge, no `__XGIF_E2E__` identifier. Don't weaken or bypass it.

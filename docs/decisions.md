@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Version single source in package.json, shown in the popup (0.1.1)
+
+- **Version lives only in `package.json`.** WXT derives the built manifest `version` from it; the hardcoded `version` in `wxt.config.ts` was removed so the two cannot drift. `npm run verify:manifest` fails if the built manifest version does not match `package.json`.
+- **The popup header shows `v<version>` next to "XGif"**, read from `browser.runtime.getManifest().version`, so the loaded build can be checked without opening `brave://extensions`.
+- **Current version bumped 0.1.0 → 0.1.1** for the notification-overwrite fix. For future builds, bump the patch version for fixes (`npm version patch --no-git-tag-version`), or the minor version for new features, then rebuild and reload the extension. Reason: the user could not tell which build Brave had loaded because every build still reported 0.1.0.
+
 ## 2026-12-31: Dependabot enabled
 
 - **Dependabot is enabled for the npm dependencies.** `.github/dependabot.yml` checks `package.json`/`package-lock.json` weekly, groups minor and patch version updates into one PR, leaves major updates separate, and uses `chore(deps):` / `chore(deps-dev):` commit and PR titles. GitHub Dependabot alerts and automated security updates are enabled in the repository settings. Reason: keep dependencies current with low PR noise. There is no CI workflow yet, so dependency PRs need local verification (`npm run compile`, `npm test`, `npm run build && npm run verify:manifest`) before merging; auto-merge is not configured.

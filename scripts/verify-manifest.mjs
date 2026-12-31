@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.resolve(SCRIPT_DIR, '..', '.output', 'chrome-mv3');
 const MANIFEST_PATH = path.join(OUTPUT_DIR, 'manifest.json');
+const PACKAGE_PATH = path.resolve(SCRIPT_DIR, '..', 'package.json');
 
 const EXPECTED_PERMISSIONS = ['storage', 'downloads', 'offscreen'];
 const EXPECTED_HOST_PERMISSIONS = [
@@ -160,8 +161,24 @@ if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)
   process.exit(1);
 }
 
+let packageVersion;
+try {
+  packageVersion = JSON.parse(readFileSync(PACKAGE_PATH, 'utf8')).version;
+} catch (error) {
+  console.error(`manifest check FAILED: could not read version from ${PACKAGE_PATH}: ${error.message}`);
+  process.exit(1);
+}
+
 check(manifest.manifest_version === 3, `manifest_version must be 3 (got ${describe(manifest.manifest_version)})`);
 check(manifest.name === 'XGif', `name must be "XGif" (got ${describe(manifest.name)})`);
+check(
+  typeof manifest.version === 'string' && manifest.version.length > 0,
+  `version must be a non-empty string (got ${describe(manifest.version)})`,
+);
+check(
+  manifest.version === packageVersion,
+  `version must match package.json (${describe(packageVersion)}; got ${describe(manifest.version)})`,
+);
 check(
   manifest.action && manifest.action.default_popup === 'popup.html',
   `action.default_popup must be "popup.html" (got ${describe(manifest.action?.default_popup)})`,
