@@ -1,0 +1,113 @@
+# Decisions
+
+Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
+
+## 2026-12-31: Design approved; implementation plan written
+
+- **Design approved.** The user approved `docs/superpowers/specs/2026-12-31-xgif-design.md` after the builder check and review decisions above. Product decisions are settled; implementation details left open in the design belong to the builder.
+- **Implementation plan written.** The task-by-task plan lives at `docs/superpowers/plans/2026-12-31-xgif-implementation.md`. Implementation has not started; choosing an execution approach and reviewing the plan comes next.
+
+## 2026-12-31: Design review decisions
+
+- **An active job can be cancelled before saving starts.** The popup's active-job card offers Cancel while the job is fetching, converting, or optimizing. Cancel closes the offscreen document (terminating its workers), marks the job `cancelled` (shown as "Stopped"), ignores late messages for it, clears the busy state/badge, and saves no file. Cancel is not offered once saving has started. Reason: a silent engine hang would otherwise block every future grab until Brave restarts.
+- **GIF rendering defaults settled.** Two-pass FFmpeg palette workflow with `palettegen=stats_mode=diff`, `paletteuse=dither=sierra2_4a`, infinite loop (`-loop 0`), and no audio; one gifsicle pass `-O2 --lossy=30` (lossy 30 is at the top of the recorded 15–30 range). The ~8 MB cap remains deferred.
+- **Design gaps settled in review.** A restarted background worker reattaches to a live offscreen job and resumes saves idempotently from a persisted `downloadId`; extraction waits briefly for slow-loading posts and distinguishes "status seen, no usable media" from "not loaded yet"; host permissions and content-script matches explicitly include `www.x.com` and `www.twitter.com` (not all X subdomains).
+
+## 2026-12-31: Feasibility spike results and pipeline refinements
+
+- **Approach 1 is validated on the user's Brave.** The throwaway unpacked extension extracted the focal post's media on the logged-in X "GIF" example and on a regular video post, ignored quoted/recommended posts, selected the highest-bitrate MP4 variant, fetched it from `video.twimg.com`, converted and optimized it, and saved a valid looping GIF to Downloads.
+- **Use a two-pass palette workflow, not the single-pass palette graph.** The single-pass `split`/`palettegen`/`paletteuse` graph ran out of memory on a 10 s 1080p source (`FFmpeg exited with code -48`). Two passes—`palettegen` to a PNG palette, then `paletteuse`—succeeded on the same source. The design uses two passes.
+- **Optimizer setting: gifsicle `-O2 --lossy=30`, not `-O3`.** On a 10 s, 300-frame 360p test (42 MB raw GIF), `-O3` took 40.7 s and produced 32.22 MB; `-O2` took 13.3 s and produced 32.50 MB (~0.9% larger). The lossy level stays within the recorded 15–30 range.
+- **Measured results (same Windows PC, Brave):**
+  - X "GIF" post, 3.55 s, 480×382 → 575 KB, 53 frames, infinite loop; 1.3 s total.
+  - Regular video, 4.5 s, 704×1248, 2176 kbps (highest of 3 MP4 variants) → 31.1 MB on disk (shown as 29.69 MB in the spike), 111 frames, infinite loop; 30.5 s total (fetch 0.9 s, convert 14.7 s, optimize 14.5 s, save 0.3 s).
+  - 10 s 1080p 60 fps stress clip → 609 MB; 6 m 43 s total (convert 2 m 36 s, optimize 4 m 5 s). It works, but Match source can be very large and slow; Balanced/Compact were not measured in the spike.
+- **Not covered by the spike—handle in design/implementation:** Balanced and Compact preset behavior, multi-item picker UI, long-video warning, popup-close persistence, failure/retry UX, and publishing/licensing review (the FFmpeg core is GPL-2.0-or-later; gifsicle is GPL-2.0).
+
+## 2026-12-31: Implementation approach: FFmpeg.wasm + gifsicle.wasm, WXT + TypeScript + React
+
+- **Conversion pipeline: Approach 1 — FFmpeg.wasm, then gifsicle.wasm.** FFmpeg.wasm performs palette-based video-to-GIF conversion; gifsicle.wasm applies the single light lossy optimization pass. gifski stays an optional fallback or upgrade if speed or quality later demands it. Reason: closest to the Ezgif engine family, least custom media code, and waiting for short clips is acceptable.
+- **Extension stack: TypeScript, WXT, and a React popup.** WXT builds the MV3 extension and its popup, background service worker, and offscreen page; React handles the small popup UI.
+- **Heavy work runs in an offscreen document.** The background worker coordinates queue-friendly job records, toolbar badge, and downloads; the offscreen document runs the WASM engines so closing the popup does not cancel a job. The downloads API call happens in the worker.
+- **Validate with a throwaway spike first.** Before design approval, verify on the user's Brave: focal-post media extraction and highest-bitrate variant selection (logged-in video and X "GIF" posts), fetching the source in the extension, FFmpeg.wasm + gifsicle.wasm conversion in the offscreen document, and saving via the downloads API. If extraction or conversion proves unworkable or too slow, revisit this decision.
+
+## 2026-12-31: Scope boundaries confirmed
+
+- **X only:** XGif is not a general-purpose downloader for other sites. It supports focused post pages on `x.com` and `twitter.com` only.
+- **Not a media library:** no history browser, library manager, or gallery. XGif saves the GIF and shows the current/last job in the popup.
+- **No paid APIs or hosted backend:** all processing stays local in the extension; no servers or accounts.
+
+## 2026-12-31: Supported domains: x.com and twitter.com
+
+- **Accept focused post pages on both `x.com` and `twitter.com`**, with or without `www.`. The post URL shape remains `/<user>/status/<id>`. No other sites are supported.
+- Reason: shared links use either domain and they redirect to each other, so accepting both costs nothing extra.
+
+## 2026-12-31: Logged-in scope
+
+- **Assumes the user is always logged in to X in Brave.** XGif uses the active page and session; it adds no login flow, asks for no X credentials, and stores none. Reason: normal browsing is logged in, so a separate auth path adds cost without value.
+- **Visibility is the boundary.** Public, logged-in-only, age-restricted, and follower-only/protected posts are treated the same way: if the logged-in session can view the post and play its video/GIF, the grab should work. XGif does not bypass restrictions. If no playable media is available, the popup reports that it could not find or access the media.
+
+## 2026-12-31: One grab at a time, with a queue-friendly job model
+
+- **One active grab in v1.** No queue, batch, or keyboard shortcut. If the user opens another post while a job is running, the popup says XGif is still working on the previous GIF instead of starting a second conversion. Reason: avoids competing conversions in the browser for memory and keeps feedback simple.
+- **Keep job handling queue-friendly.** Each grab is modeled as its own job with a stable identity and state, and the popup reads job state rather than assuming one global “busy” flag. Adding a queue later should mean allowing multiple pending jobs and adding queue UI—not redesigning conversion or job tracking. No queue UI or queuing behavior ships in v1.
+
+## 2026-12-31: Long videos warn; never silently cut
+
+- **Warning threshold:** when the source is longer than roughly 60 seconds (an initial threshold, to be tuned after testing), the popup shows the duration and warns that the GIF will be very large and that conversion may be slow or fail. Under that, no warning appears.
+- **Proceed is allowed.** The user can still press “Grab anyway.” There is no hard duration cap in v1.
+- **No silent truncation.** XGif never converts only the first N seconds on its own. If conversion fails—for example, from browser memory limits—the popup reports it plainly and the source video is untouched.
+
+## 2026-12-31: Posts with multiple videos or GIFs
+
+- **The picker only appears when needed.** If the focused post has exactly one video/GIF, the popup confirms that item directly. If the focused post itself contains more than one video/GIF, the popup lists only those items (small thumbnail + label) and the user picks one before choosing the preset and pressing “Grab as GIF.”
+- **One item per grab.** Each confirmation grabs the single selected item. Photos in a mixed post, replies, and quoted posts are never listed or grabbed. Reason: avoids ambiguity about which media “the current video” means while keeping the single-action flow intact.
+
+## 2026-12-31: Progress feedback and background jobs
+
+- **Popup progress:** after “Grab as GIF,” the popup shows plain steps—“Converting…” then “Optimizing…”—without a fake percentage. The toolbar icon shows a busy state while the job runs.
+- **Completion:** the popup shows “Saved to Downloads,” the filename, the actual file size, and a “Show in folder” button. It stays open until the user closes it. Failures surface with a clear message in the popup, and the toolbar icon indicates failure.
+- **Jobs survive closing the popup.** Closing the popup or switching tabs does not cancel the job; reopening the popup or the toolbar icon later shows the outcome.
+- **No system notifications in v1.** Popup and toolbar icon are the only feedback surfaces.
+
+## 2026-12-31: Saving: Downloads folder, GIF only, timestamp filename
+
+- **Auto-save to Brave's default Downloads folder.** When the GIF is ready, it is saved through the browser's normal download mechanism, with no subfolder and no forced save dialog. If Brave is configured to ask where to save each file, that browser setting still applies. No separate "Save" step is needed.
+- **Save only the finished `.gif`.** The source video is not saved alongside it, and there are no sidecar files for v1.
+- **Filename: `xgif-YYYY-MM-DD_HH-MM-SS.gif` in local 24-hour time**, e.g. `xgif-2026-12-31_14-05-32.gif`. No author, status ID, or post text in the name. Reason: simple, filesystem-safe, sorts chronologically, avoids sanitizing post text, and the `xgif-` prefix makes the files easy to find. This replaces the earlier proposed `<author>_<status-id>.gif` scheme.
+
+## 2026-12-31: Three quality presets, 1080p ceiling, no size estimate
+
+- **Popup offers three quality presets: Match source, Balanced, and Compact.** The selector lives in the confirmation popup; there are no custom resolution or frame-rate fields. The popup remembers the last preset used. All presets scale down only—never upscale. If the source is already below a preset's limits, it stays at its native size and frame rate.
+  - **Match source (default):** source frame rate and source resolution, scaled down only as needed to stay within 1080p. "1080p" means the shorter side is at most 1080 px, so 1920×1080 landscape and 1080×1920 portrait are both within the ceiling.
+  - **Balanced:** shorter side at most 720 px; frame rate at most 15 fps.
+  - **Compact:** shorter side at most 480 px; frame rate at most 15 fps.
+- **Hard 1080p resolution ceiling.** No preset outputs above 1080p. Reason: 4K GIFs are huge and risk overwhelming in-browser conversion. What to do with unusually long sources is still open.
+- **No pre-conversion size estimate.** The popup shows preset names and their resolution/frame-rate limits, not predicted file sizes. Reason: GIF size depends heavily on motion and image detail, so a pre-conversion number would be unreliable and add noise.
+
+## 2026-12-31: Toolbar popup trigger, focused post pages only
+
+- **Trigger: Brave toolbar icon plus a confirmation popup; nothing injected into X.** Clicking the XGif icon opens a popup that asks whether to grab the focused post's video/GIF. No in-post buttons, right-click menu items, or feed-level popups in v1. Reason: leaves X's interface untouched, reduces dependence on timeline markup, and makes the action explicit.
+- **Activation scope: a focused post page only, such as `https://x.com/liyohehe/status/2137645386617749792`.** The URL must point at a single post (`x.com/<user>/status/<id>`). XGif does not activate on the home feed, profiles, search, or other non-post views. Within a post page, it targets the post identified by the URL's status ID, not replies or quoted posts.
+- **Post with no video/GIF: the popup says there is nothing to grab.** No dead "Grab" button and no error beyond that explanation.
+
+## 2026-12-31: X "GIF" posts produce true GIFs
+
+- **Both video posts and X "GIF" posts produce a true `.gif`.** X "GIFs" are served as silent looping videos. They go through the same GIF output and single light optimization pass as video posts; the original looping video is not returned. Reason: one consistent, shareable GIF result per post. Rules out for v1: saving only the original looping MP4 or saving both files. The small quality loss versus the source video is accepted.
+
+## 2026-12-31: Delivery shape and GIF output scope
+
+- **Delivery shape: pure Brave extension.** The Brave extension is the whole product for v1. The action lives on X, and downloading, conversion, and optimization happen locally in the browser. No local helper, separate desktop app, or remote conversion service is required. Reason: one install and nothing else to run, easiest to share, and typical targets are short X clips where waiting is acceptable. Rules out for v1: a helper as a required component, a desktop app, and any server-side processing. If browser conversion turns out to be too slow or unreliable on real clips, an optional local helper can be considered later, but adding one would be a new decision.
+- **Mature conversion engines are required; working choice is FFmpeg plus gifsicle/lossygif.** The extension should run the same engine family the Ezgif workflow relies on, compiled to WebAssembly, rather than a hand-written GIF encoder. FFmpeg is the working choice for video-to-GIF conversion and gifsicle with lossygif for optimization; gifski is an option if quality tests call for it. This does not promise identical output to Ezgif, which also uses custom encoders (`ezgif-hq`/`ezgif-hybrid`). The exact pipeline is for the design stage.
+- **Defer the ~8 MB size cap; run one light optimization pass per GIF.** For now, every finished GIF gets a single lossy optimization pass at compression level 15–30 (the exact default within that range is still to be chosen). There is no hard size target and no repeated recompression to reach one. Reason: size is not a concern right now, and a 15–30 compression pass is acceptable. This supersedes the earlier "roughly 8 MB or less" requirement; revisit if share-size limits matter later.
+- **No fixed conversion-time target for now.** Typical source clips are only a few seconds and waiting is acceptable. Browser conversion speed is a risk to confirm with real clips, not a hard acceptance number.
+
+## 2026-12-31: Project started
+
+- **Working title: XGif.** Folder is `C:\Dev\XGif`. This is a placeholder and can be renamed before anything ships.
+- **Docs first.** The project starts with documentation only. No implementation until the delivery shape is chosen and a first design is approved.
+- **No stack or delivery shape chosen yet.** Open questions live in [product-brief.md](product-brief.md#open-questions).
+
+## Template
+
+- **YYYY-MM-DD: Decision title.** What was decided, why, and what it rules out or changes.
