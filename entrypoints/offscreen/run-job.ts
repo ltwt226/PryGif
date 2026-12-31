@@ -3,6 +3,7 @@ import gifsicle from 'gifsicle-wasm-browser';
 import { browser } from 'wxt/browser';
 import type { OffscreenPhase, PipelineResult } from '../../lib/messages';
 import { buildFfmpegPasses, buildGifsicleCommand } from '../../lib/pipeline/commands';
+import { createFfmpegLoader } from '../../lib/pipeline/ffmpeg-loader';
 import { pickBestVariant, resolveSourceProbe } from '../../lib/pipeline/source';
 import { computeOutputPlan } from '../../lib/presets';
 import { isAllowedSourceUrl } from '../../lib/site';
@@ -36,39 +37,27 @@ function runtimeUrl(path: string): string {
   return getURL(path);
 }
 
-let ffmpegInstance: FFmpeg | null = null;
-let ffmpegLoading: Promise<FFmpeg> | null = null;
-
 async function loadFfmpeg(): Promise<FFmpeg> {
   const ffmpeg = new FFmpeg();
-  await ffmpeg.load({
-    coreURL: runtimeUrl('ffmpeg/ffmpeg-core.js'),
-    wasmURL: runtimeUrl('ffmpeg/ffmpeg-core.wasm'),
-    classWorkerURL: runtimeUrl('ffmpeg/worker.js'),
-  });
-  return ffmpeg;
+  try {
+    await ffmpeg.load({
+      coreURL: runtimeUrl('ffmpeg/ffmpeg-core.js'),
+      wasmURL: runtimeUrl('ffmpeg/ffmpeg-core.wasm'),
+      classWorkerURL: runtimeUrl('ffmpeg/worker.js'),
+    });
+    return ffmpeg;
+  } catch (error) {
+    // Release any worker created by the failed load before dropping the instance.
+    try {
+      ffmpeg.terminate();
+    } catch {
+      // Best effort: the worker may never have been created.
+    }
+    throw error;
+  }
 }
 
-async function getFfmpeg(): Promise<FFmpeg> {
-  if (ffmpegInstance) {
-    if (ffmpegInstance.loaded) return ffmpegInstance;
-    // A crashed worker terminates the instance; start clean on the next run.
-    ffmpegInstance = null;
-  }
-  if (!ffmpegLoading) {
-    ffmpegLoading = loadFfmpeg().then(
-      (ffmpeg) => {
-        ffmpegInstance = ffmpeg;
-        return ffmpeg;
-      },
-      (error: unknown) => {
-        ffmpegLoading = null;
-        throw error;
-      },
-    );
-  }
-  return await ffmpegLoading;
-}
+const getFfmpeg = createFfmpegLoader(loadFfmpeg);
 
 async function fetchSource(url: string): Promise<Uint8Array> {
   let response: Response;
