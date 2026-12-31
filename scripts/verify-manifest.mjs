@@ -3,8 +3,10 @@
 // extension matches the approved permission, host, and CSP contract.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const OUTPUT_DIR = path.resolve('.output/chrome-mv3');
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const OUTPUT_DIR = path.resolve(SCRIPT_DIR, '..', '.output', 'chrome-mv3');
 const MANIFEST_PATH = path.join(OUTPUT_DIR, 'manifest.json');
 
 const EXPECTED_PERMISSIONS = ['storage', 'downloads', 'offscreen'];

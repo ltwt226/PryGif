@@ -1,8 +1,8 @@
 import type { SourceProbe } from '../types';
 
-const DURATION_RE = /Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/;
-const SIZE_RE = /\b(\d{2,5})x(\d{2,5})\b/;
-const FPS_RE = /(\d+(?:\.\d+)?)\s+fps\b/;
+export const DURATION_RE = /Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/;
+export const SIZE_RE = /\b(\d{2,5})x(\d{2,5})\b/;
+export const FPS_RE = /(\d+(?:\.\d+)?)\s+fps\b/;
 
 export function parseFfmpegProbe(logLines: string[]): SourceProbe | null {
   let durationSec: number | null = null;

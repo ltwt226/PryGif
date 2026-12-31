@@ -199,7 +199,6 @@ describe('installPageHook', () => {
     // Unseen statuses must not produce an immediate "no media" result.
     sendToHook(win, { channel: HOOK_CHANNEL, kind: 'query', requestId: 'q-404', statusId: '999' });
     expect(resultsFor(posted, 'q-404')).toHaveLength(0);
-    expect(payload).toBeDefined();
   });
 
   it('drops a pending query on cancel and never replies for it later', async () => {

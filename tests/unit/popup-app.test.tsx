@@ -302,6 +302,55 @@ describe('App extraction', () => {
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
 
+  it('drops malformed media items from an extraction response without crashing', async () => {
+    fakeBrowser.tabs.sendMessage.mockResolvedValue({
+      ok: true,
+      statusId: STATUS_ID,
+      status: 'found',
+      media: [
+        null,
+        { kind: 'photo', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/mp4' }] },
+        { kind: 'video', variants: [] },
+        { kind: 'video', variants: [{ url: 'https://evil.example/a.mp4', bitrate: 1, contentType: 'video/mp4' }] },
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: Number.NaN, contentType: 'video/mp4' }] },
+        {
+          kind: 'video',
+          variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/mp4' }],
+          thumbnailUrl: 'https://evil.example/thumb.jpg',
+        },
+        { ...VIDEO, extra: 'untrusted' },
+      ],
+    });
+    render(<App />);
+
+    expect(await screen.findByText('Found 1 video/GIF item')).toBeInTheDocument();
+    expect(screen.getByText('Video · 4.5 s · 704×1248')).toBeInTheDocument();
+    const grab = screen.getByRole('button', { name: 'Grab as GIF' });
+    expect(grab).toBeEnabled();
+
+    fireEvent.click(grab);
+    await waitFor(() => expect(sentMessages('XGIF_START_JOB')).toHaveLength(1));
+    expect(sentMessages('XGIF_START_JOB')[0]).toEqual({
+      type: 'XGIF_START_JOB',
+      statusId: STATUS_ID,
+      preset: 'match-source',
+      media: VIDEO,
+    });
+  });
+
+  it('shows the no-media message when every extracted item is malformed', async () => {
+    fakeBrowser.tabs.sendMessage.mockResolvedValue({
+      ok: true,
+      statusId: STATUS_ID,
+      status: 'found',
+      media: [{ kind: 'video', variants: [] }, { kind: 'photo', variants: [] }],
+    });
+    render(<App />);
+
+    expect(await screen.findByText('No video or GIF found in this post.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+  });
+
   it('shows the no-media message for a seen post without video or GIF items', async () => {
     fakeBrowser.tabs.sendMessage.mockResolvedValue({
       ok: true,

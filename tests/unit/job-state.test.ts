@@ -316,6 +316,16 @@ describe('job selectors', () => {
     expect(getActiveJob([])).toBeNull();
     expect(getActiveJob([done, jobAt('error'), jobAt('cancelled')])).toBeNull();
     expect(getActiveJob([done, optimizing, queued])).toBe(optimizing);
+    expect(getActiveJob([queued])).toBe(queued);
+  });
+
+  it('prefers the executing job over a queued job regardless of record order', () => {
+    const executing = jobAt('optimizing', { id: 'executing' });
+    const queuedNewer = jobAt('queued', { id: 'queued-newer' });
+    const queuedOlder = jobAt('queued', { id: 'queued-older' });
+    expect(getActiveJob([queuedNewer, executing, queuedOlder])).toBe(executing);
+    expect(getActiveJob([executing, queuedNewer])).toBe(executing);
+    expect(getActiveJob([queuedNewer, queuedOlder])).toBe(queuedNewer);
   });
 
   it('shows the active job if any, otherwise the newest job', () => {
@@ -326,6 +336,14 @@ describe('job selectors', () => {
     expect(getDisplayJob([doneNewest, errorOlder])).toBe(doneNewest);
     expect(getDisplayJob([optimizing, doneNewest])).toBe(optimizing);
     expect(getDisplayJob([doneNewest, optimizing])).toBe(optimizing);
+  });
+
+  it('shows the executing job rather than a queued job when both exist', () => {
+    const executing = jobAt('saving', { id: 'executing' });
+    const queuedNewer = jobAt('queued', { id: 'queued-newer' });
+    const done = jobAt('done', { id: 'done' });
+    expect(getDisplayJob([queuedNewer, executing, done])).toBe(executing);
+    expect(getDisplayJob([queuedNewer, executing])).toBe(executing);
   });
 
   it('picks the oldest queued job', () => {

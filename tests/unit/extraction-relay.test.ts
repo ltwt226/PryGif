@@ -288,6 +288,69 @@ describe('createExtractionRelay', () => {
     });
   });
 
+  it('drops malformed media items from untrusted result payloads', async () => {
+    const win = new FakeWindow();
+    const relay = createExtractionRelay(win);
+
+    const pending = relay.query('350');
+    const requestId = answerPing(win);
+    const mixedVariantItem = {
+      kind: 'video',
+      variants: [
+        { url: 'https://evil.example/evil.mp4', bitrate: 999, contentType: 'video/mp4' },
+        { url: 'https://video.twimg.com/v/ok.mp4', bitrate: 12, contentType: 'video/mp4' },
+      ],
+    };
+    win.emit(resultMessage(requestId, '350', {
+      seen: true,
+      media: [
+        null,
+        'nope',
+        { kind: 'photo', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/mp4' }] },
+        { kind: 'video', variants: [] },
+        { kind: 'video', variants: 'nope' },
+        { kind: 'video', variants: [{ url: 'https://evil.example/a.mp4', bitrate: 1, contentType: 'video/mp4' }] },
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: -1, contentType: 'video/mp4' }] },
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/webm' }] },
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/mp4' }], width: 0 },
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/mp4' }], durationMs: Number.NaN },
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/mp4' }], thumbnailUrl: 'https://evil.example/t.jpg' },
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/a.mp4', bitrate: 1, contentType: 'video/mp4' }], id: 7 },
+        mixedVariantItem,
+        sampleItem,
+      ],
+    }));
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      statusId: '350',
+      status: 'found',
+      media: [
+        { kind: 'video', variants: [{ url: 'https://video.twimg.com/v/ok.mp4', bitrate: 12, contentType: 'video/mp4' }] },
+        sampleItem,
+      ],
+    });
+  });
+
+  it('reports no-media when a seen status has only malformed media items', async () => {
+    const win = new FakeWindow();
+    const relay = createExtractionRelay(win);
+
+    const pending = relay.query('351');
+    const requestId = answerPing(win);
+    win.emit(resultMessage(requestId, '351', {
+      seen: true,
+      media: [{ kind: 'video', variants: [] }, null, { kind: 'animated_gif' }],
+    }));
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      statusId: '351',
+      status: 'no-media',
+      media: [],
+    });
+  });
+
   it('ignores malformed and foreign messages', async () => {
     vi.useFakeTimers();
     const win = new FakeWindow();

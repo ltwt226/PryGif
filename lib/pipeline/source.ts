@@ -1,10 +1,7 @@
 import type { MediaItem, MediaVariant, SourceProbe } from '../types';
-import { parseFfmpegProbe } from './probe';
+import { DURATION_RE, FPS_RE, SIZE_RE, parseFfmpegProbe } from './probe';
 
 const URL_DIMENSIONS_RE = /\/(\d+)x(\d+)/;
-const DURATION_RE = /Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/;
-const SIZE_RE = /\b(\d{2,5})x(\d{2,5})\b/;
-const FPS_RE = /(\d+(?:\.\d+)?)\s+fps\b/;
 
 function positiveNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;

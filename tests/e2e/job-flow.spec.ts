@@ -365,6 +365,52 @@ test('cancels an active job without saving and allows a new job to complete', as
   }
 });
 
+test('reports a specific download error and releases the offscreen document for an unreachable source', async () => {
+  requireE2eBuild();
+  test.setTimeout(90_000);
+
+  const { context, extensionId } = await launchWithExtension(profileDir());
+  try {
+    const page = await openBridge(context, extensionId);
+    const expectedError = {
+      code: 'fetch-failed',
+      message: 'Could not download the video. Check your connection and try again.',
+    };
+    const started = await bridgeSend<StartJobResponse>(page, {
+      type: 'XGIF_START_JOB',
+      statusId: '555555555',
+      preset: 'compact',
+      media: {
+        kind: 'video',
+        variants: [{ url: `${origin}/missing.mp4`, bitrate: 0, contentType: 'video/mp4' }],
+      },
+    });
+    expect(started.ok, `start failed: ${JSON.stringify(started)}`).toBe(true);
+    if (!started.ok) throw new Error(`start failed: ${JSON.stringify(started)}`);
+
+    const failed = await waitForJobState(page, started.job.id, ['error'], 30_000);
+    expect(failed.state).toBe('error');
+    expect(failed.error).toEqual(expectedError);
+    expect(failed.downloadId).toBeUndefined();
+    expect(failed.result).toBeUndefined();
+    expect(await downloadsSearch(page, {})).toEqual([]);
+    await expect.poll(async () => await offscreenContextCount(page), { timeout: 10_000 }).toBe(0);
+
+    // Reconcile after the failure keeps the specific error instead of rewriting
+    // it as interrupted.
+    const reconcile = await bridgeSend<SimpleResponse>(page, { type: 'XGIF_RECONCILE' });
+    expect(reconcile).toEqual({ ok: true });
+    const after = await getState(page);
+    expect(after?.jobs.find((job) => job.id === started.job.id)).toMatchObject({
+      id: started.job.id,
+      state: 'error',
+      error: expectedError,
+    });
+  } finally {
+    await context.close().catch(() => {});
+  }
+});
+
 test('dismisses a completed job and reconciles cleanly afterwards', async () => {
   requireFixture();
   requireE2eBuild();

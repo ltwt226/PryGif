@@ -1,12 +1,14 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium, test } from '@playwright/test';
 import type { BrowserContext, Worker } from '@playwright/test';
 
 export const BRAVE_PATH =
   process.env.BRAVE_PATH ?? 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe';
 
-export const EXTENSION_DIST = path.resolve('.output/chrome-mv3');
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+export const EXTENSION_DIST = path.resolve(TEST_DIR, '..', '..', '.output', 'chrome-mv3');
 
 export interface LaunchedExtension {
   context: BrowserContext;

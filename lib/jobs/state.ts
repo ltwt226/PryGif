@@ -193,7 +193,13 @@ export function canCancel(job: JobRecord): boolean {
 }
 
 export function getActiveJob(jobs: JobRecord[]): JobRecord | null {
-  return jobs.find(job => isNonTerminal(job.state)) ?? null;
+  // Queue-friendly: prefer the executing (non-queued) job over a waiting one
+  // when both exist; with only queued jobs the first queued job is active.
+  return (
+    jobs.find(job => isNonTerminal(job.state) && job.state !== 'queued') ??
+    jobs.find(job => job.state === 'queued') ??
+    null
+  );
 }
 
 export function getDisplayJob(jobs: JobRecord[]): JobRecord | null {

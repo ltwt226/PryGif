@@ -14,7 +14,13 @@ export type OffscreenPhase = 'fetching' | 'converting' | 'optimizing';
 export type OffscreenStatus =
   | { state: 'idle' }
   | { state: 'running'; jobId: string; phase: OffscreenPhase }
-  | { state: 'result-ready'; jobId: string; result: PipelineResult };
+  | { state: 'result-ready'; jobId: string; result: PipelineResult }
+  | { state: 'error'; jobId: string; error: JobError };
+
+/** Returned by the background when an offscreen document exists but does not answer. */
+export type OffscreenProbe = OffscreenStatus | { state: 'unresponsive' };
+
+export const OFFSCREEN_BUSY_ERROR = 'Offscreen is busy';
 
 export type StartJobResponse =
   | { ok: true; job: JobRecord }

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { JobCoordinator, type BadgeState, type CoordinatorDeps } from '../../lib/jobs/coordinator';
 import type {
+  OffscreenProbe,
   OffscreenRunResponse,
-  OffscreenStatus,
   PipelineResult,
 } from '../../lib/messages';
 import { createDefaultState } from '../../lib/jobs/state';
@@ -102,7 +102,7 @@ function createHarness(initial: PersistedState = createDefaultState()) {
     newId: vi.fn(() => `job-${(idCounter += 1)}`),
     ensureOffscreen: vi.fn(async () => {}),
     closeOffscreen: vi.fn(async () => {}),
-    getOffscreenStatus: vi.fn(async (): Promise<OffscreenStatus | null> => null),
+    getOffscreenStatus: vi.fn(async (): Promise<OffscreenProbe | null> => null),
     runOffscreen: vi.fn(async (_job: JobRecord): Promise<OffscreenRunResponse> => ({ ok: true })),
     startDownload: vi.fn(async (_blobUrl: string, _filename: string): Promise<number> => 77),
     waitForDownload: vi.fn(
@@ -112,7 +112,7 @@ function createHarness(initial: PersistedState = createDefaultState()) {
     setBadge: vi.fn(async (_state: BadgeState) => {}),
   };
 
-  const coordinator = new JobCoordinator(mocks as CoordinatorDeps);
+  const coordinator = new JobCoordinator(mocks satisfies CoordinatorDeps);
 
   return {
     coordinator,
@@ -215,7 +215,7 @@ describe('reconcile: live and result-ready offscreen jobs', () => {
       updatedAt: FIXED_NOW,
     });
     expect(h.stored.jobs[0]).not.toHaveProperty('error');
-    expect(h.lastBadge()).toBe('idle');
+    expect(h.lastBadge()).toBe('done');
   });
 
   it('does not download again for a result-ready job that already has a downloadId', async () => {
@@ -244,7 +244,7 @@ describe('reconcile: live and result-ready offscreen jobs', () => {
       savedName: 'xgif-x.gif',
       finishedAt: FIXED_NOW,
     });
-    expect(h.lastBadge()).toBe('idle');
+    expect(h.lastBadge()).toBe('done');
   });
 
   it('never downloads for a result-ready job that is already saving without a downloadId', async () => {
@@ -366,7 +366,7 @@ describe('reconcile: saving recovery', () => {
       finishedAt: FIXED_NOW,
       updatedAt: FIXED_NOW,
     });
-    expect(h.lastBadge()).toBe('idle');
+    expect(h.lastBadge()).toBe('done');
   });
 
   it('marks save-failed when resuming a persisted downloadId fails', async () => {
@@ -561,6 +561,85 @@ describe('reconcile: orphan recovery and cleanup', () => {
     expect(h.badgeCalls()).toEqual(['idle']);
   });
 
+  it('applies a retained offscreen error to its job instead of marking it interrupted', async () => {
+    const job = jobAt('optimizing', { id: 'job-1', startedAt: 1_500 });
+    const specific = { code: 'probe-failed', message: 'Could not read video metadata.' };
+    const h = createHarness(stateWith([job]));
+    h.mocks.getOffscreenStatus.mockResolvedValueOnce({
+      state: 'error',
+      jobId: 'job-1',
+      error: specific,
+    });
+
+    await h.coordinator.init();
+
+    expect(h.stored.jobs[0]).toMatchObject({
+      id: 'job-1',
+      state: 'error',
+      error: specific,
+      finishedAt: FIXED_NOW,
+      updatedAt: FIXED_NOW,
+    });
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).toEqual(['error']);
+
+    // A late/direct error notification must not rewrite the already-specific failure.
+    await h.coordinator.handleError('job-1', {
+      code: 'conversion-failed',
+      message: 'Could not convert this video.',
+    });
+    expect(h.stored.jobs[0]).toMatchObject({ state: 'error', error: specific });
+    expect(h.badgeCalls()).toEqual(['error']);
+
+    // Once reconcile has closed the error-holding document the next grab can start.
+    h.mocks.newId.mockReturnValueOnce('job-2');
+    const started = await h.coordinator.startJob({
+      statusId: '999',
+      preset: 'compact',
+      media: MEDIA,
+    });
+    expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error('Expected ok response');
+    expect(started.job).toMatchObject({ id: 'job-2', state: 'fetching' });
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.stored.jobs.map(item => [item.id, item.state])).toEqual([
+      ['job-2', 'fetching'],
+      ['job-1', 'error'],
+    ]);
+    expect(h.lastBadge()).toBe('busy');
+  });
+
+  it('closes a retained error document for a terminal job without rewriting it', async () => {
+    const cancelled = jobAt('cancelled', { id: 'job-1', finishedAt: 1_100 });
+    const h = createHarness(stateWith([cancelled]));
+    h.mocks.getOffscreenStatus.mockResolvedValueOnce({
+      state: 'error',
+      jobId: 'job-1',
+      error: { code: 'conversion-failed', message: 'late error' },
+    });
+
+    await h.coordinator.reconcile();
+
+    expect(h.stored.jobs).toEqual([cancelled]);
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).toEqual(['idle']);
+  });
+
+  it('treats an unresponsive offscreen document as orphaned and closes it', async () => {
+    const job = jobAt('optimizing', { id: 'job-1' });
+    const h = createHarness(stateWith([job]));
+    h.mocks.getOffscreenStatus.mockResolvedValueOnce({ state: 'unresponsive' });
+
+    await h.coordinator.reconcile();
+
+    expect(h.stored.jobs[0]).toMatchObject({
+      state: 'error',
+      error: { code: 'interrupted', message: 'The GIF was interrupted. Please try again.' },
+    });
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).toEqual(['error']);
+  });
+
   it('treats a status query failure as no live offscreen document', async () => {
     const job = jobAt('optimizing', { id: 'job-1' });
     const h = createHarness(stateWith([job]));
@@ -697,6 +776,124 @@ describe('reconcile: queued dispatch', () => {
     expect(h.mocks.runOffscreen).not.toHaveBeenCalled();
     expect(h.mocks.closeOffscreen).not.toHaveBeenCalled();
     expect(h.lastBadge()).toBe('busy');
+  });
+});
+
+describe('reconcile: saving race protection', () => {
+  it('does not overwrite a job whose save begins while reconcile is failing it', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'job-1' })]));
+    const baseLoad = h.mocks.loadState.getMockImplementation()!;
+    let triggered = false;
+    let resultPromise: Promise<void> | undefined;
+    h.mocks.loadState.mockImplementation(async () => {
+      // Reconcile reads state twice before failJob's guarded load (third call).
+      if (!triggered && h.mocks.loadState.mock.calls.length === 3) {
+        triggered = true;
+        resultPromise = h.coordinator.handleResult('job-1', RESULT);
+      }
+      return baseLoad();
+    });
+
+    await h.coordinator.reconcile();
+    expect(triggered).toBe(true);
+    await resultPromise;
+
+    expect(h.stored.jobs[0]).toMatchObject({
+      id: 'job-1',
+      state: 'done',
+      downloadId: 77,
+      savedName: 'xgif-x.gif',
+    });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).not.toContain('error');
+  });
+
+  it('refuses to fail a job that is already saving inside the state gate', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'job-1' })]));
+    const baseLoad = h.mocks.loadState.getMockImplementation()!;
+    let triggered = false;
+    h.mocks.loadState.mockImplementation(async () => {
+      if (!triggered && h.mocks.loadState.mock.calls.length === 3) {
+        triggered = true;
+        const next = structuredClone(h.stored);
+        next.jobs[0] = {
+          ...next.jobs[0]!,
+          state: 'saving',
+          downloadId: 55,
+          result: RESULT_METADATA,
+        };
+        h.setStored(next);
+      }
+      return baseLoad();
+    });
+
+    await h.coordinator.reconcile();
+
+    expect(triggered).toBe(true);
+    expect(h.stored.jobs[0]).toMatchObject({
+      id: 'job-1',
+      state: 'saving',
+      downloadId: 55,
+    });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.lastBadge()).toBe('busy');
+  });
+});
+
+describe('dispatch: stale offscreen busy retry', () => {
+  it('closes a busy offscreen document and retries the run once', async () => {
+    const h = createHarness();
+    const order: string[] = [];
+    let runs = 0;
+    h.mocks.ensureOffscreen.mockImplementation(async () => {
+      order.push('ensure');
+    });
+    h.mocks.closeOffscreen.mockImplementation(async () => {
+      order.push('close');
+    });
+    h.mocks.runOffscreen.mockImplementation(async () => {
+      runs += 1;
+      order.push(`run-${runs}`);
+      return runs === 1 ? { ok: false, error: 'Offscreen is busy' } : { ok: true };
+    });
+
+    const started = await h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: MEDIA,
+    });
+
+    expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error('Expected ok response');
+    expect(order).toEqual(['ensure', 'run-1', 'close', 'ensure', 'run-2']);
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.lastBadge()).toBe('busy');
+  });
+
+  it('fails the start with the busy error after one retry', async () => {
+    const h = createHarness();
+    h.mocks.runOffscreen.mockResolvedValue({ ok: false, error: 'Offscreen is busy' });
+
+    const started = await h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: MEDIA,
+    });
+
+    expect(started.ok).toBe(false);
+    if (started.ok) throw new Error('Expected failure');
+    expect(started.code).toBe('failed');
+    expect(started.error).toBe('Offscreen is busy');
+    expect(h.mocks.ensureOffscreen).toHaveBeenCalledTimes(2);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(2);
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(2);
+    expect(h.stored.jobs[0]).toMatchObject({
+      state: 'error',
+      error: { code: 'start-failed', message: 'Offscreen is busy' },
+    });
+    expect(h.lastBadge()).toBe('error');
   });
 });
 

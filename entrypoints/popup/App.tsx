@@ -15,6 +15,7 @@ import {
   normalizeState,
   STATE_STORAGE_KEY,
 } from '../../lib/jobs/state';
+import { sanitizeMediaList } from '../../lib/media';
 import type { PopupToBackground } from '../../lib/messages';
 import {
   getFoundMedia,
@@ -200,9 +201,10 @@ export default function App() {
         return;
       }
 
-      setExtraction({ phase: 'ready', response });
+      const safeResponse = { ...response, media: sanitizeMediaList(response.media) };
+      setExtraction({ phase: 'ready', response: safeResponse });
       setSelectedMediaIndex(
-        response.status === 'found' && response.media.length > 0 ? 0 : -1,
+        safeResponse.status === 'found' && safeResponse.media.length > 0 ? 0 : -1,
       );
     };
 

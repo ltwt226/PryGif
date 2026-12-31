@@ -168,20 +168,24 @@ async function waitForOffscreenReady(page: Page): Promise<void> {
   throw new Error(`Offscreen document did not answer XGIF_OFFSCREEN_STATUS: ${lastError}`);
 }
 
+async function createOffscreenDocument(page: Page): Promise<void> {
+  // Reason codes: the conversion needs workers and creates a Blob URL.
+  await page.evaluate(async () => {
+    await chrome.offscreen.createDocument({
+      url: 'offscreen.html',
+      reasons: ['WORKERS', 'BLOBS'],
+      justification: 'Run the local GIF conversion pipeline for e2e coverage.',
+    });
+  });
+  await waitForOffscreenReady(page);
+}
+
 async function withOffscreenBridge(run: (page: Page) => Promise<void>): Promise<void> {
   const { context, extensionId } = await launchWithExtension(profileDir());
   let page: Page | null = null;
   try {
     page = await openBridge(context, extensionId);
-    // Reason codes: the conversion needs workers and creates a Blob URL.
-    await page.evaluate(async () => {
-      await chrome.offscreen.createDocument({
-        url: 'offscreen.html',
-        reasons: ['WORKERS', 'BLOBS'],
-        justification: 'Run the local GIF conversion pipeline for e2e coverage.',
-      });
-    });
-    await waitForOffscreenReady(page);
+    await createOffscreenDocument(page);
     await run(page);
   } finally {
     if (page) {
@@ -285,6 +289,7 @@ test('converts a local MP4 into an optimized looping GIF with the compact preset
     expect(result.outputHeight).toBe(360);
     expect(result.bytes).toBeGreaterThan(0);
     expect(result.rawGifBytes).toBeGreaterThan(0);
+    expect(result.bytes).not.toBe(result.rawGifBytes);
     expect(result.blobUrl.startsWith('blob:')).toBe(true);
     expect(result.durationSec).toBeGreaterThan(9);
     expect(result.durationSec).toBeLessThan(11);
@@ -343,7 +348,7 @@ test('converts a local MP4 into an optimized looping GIF with the compact preset
   });
 });
 
-test('reports an error and returns to idle for an unusable media file', async () => {
+test('retains an offscreen error for reconcile and runs cleanly on a fresh document', async () => {
   requireE2eBuild();
 
   const jobId = 'e2e-bad-1';
@@ -364,6 +369,46 @@ test('reports an error and returns to idle for an unusable media file', async ()
         (message) => message.type === 'XGIF_JOB_RESULT' && message.jobId === jobId,
       ),
     ).toBe(false);
-    expect(settlement.status).toEqual({ state: 'idle' });
+    // The document retains the real failure until the background consumes it
+    // and closes the document; it never falls back to a synthetic idle status.
+    expect(settlement.status).toEqual({
+      state: 'error',
+      jobId,
+      error: {
+        code: settlement.error?.error?.code,
+        message: settlement.error?.error?.message,
+      },
+    });
+
+    // Closing the error-holding document clears it; a fresh document/run works.
+    await closeOffscreen(page);
+    await expect
+      .poll(
+        async () =>
+          await page.evaluate(async () => {
+            const contexts = await chrome.runtime.getContexts({
+              contextTypes: ['OFFSCREEN_DOCUMENT'],
+            });
+            return contexts.length;
+          }),
+        { timeout: 10_000 },
+      )
+      .toBe(0);
+    await createOffscreenDocument(page);
+
+    const secondJobId = 'e2e-bad-2';
+    const secondResponse = await sendRun(page, secondJobId, 'compact', `${origin}/bad.mp4`);
+    expect(secondResponse).toEqual({ ok: true });
+    const second = await waitForJobSettlement(page, secondJobId, 30_000);
+    expect(second.error?.jobId).toBe(secondJobId);
+    expect(second.sawResultReady).toBe(false);
+    expect(second.status).toEqual({
+      state: 'error',
+      jobId: secondJobId,
+      error: {
+        code: second.error?.error?.code,
+        message: second.error?.error?.message,
+      },
+    });
   });
 });
