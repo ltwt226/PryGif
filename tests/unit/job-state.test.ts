@@ -76,7 +76,7 @@ function jobAt(state: JobState, overrides: Partial<JobRecord> = {}): JobRecord {
 describe('constants and default state', () => {
   it('exposes the storage key and terminal job cap', () => {
     expect(STATE_STORAGE_KEY).toBe('xgif.state.v1');
-    expect(MAX_TERMINAL_JOBS).toBe(10);
+    expect(MAX_TERMINAL_JOBS).toBe(1);
   });
 
   it('creates an empty default state', () => {
@@ -120,7 +120,7 @@ describe('normalizeState', () => {
     });
   });
 
-  it('keeps valid records including optional fields and states', () => {
+  it('keeps valid records including optional fields and states, keeping only the newest terminal job', () => {
     const done = jobAt('done', {
       id: 'done-job',
       preset: 'compact',
@@ -142,7 +142,33 @@ describe('normalizeState', () => {
     });
     const gif = jobAt('saving', { id: 'gif-job', media: GIF_MEDIA, downloadId: 12 });
     const raw = { version: 1, lastPreset: 'balanced', jobs: [done, errored, gif] };
-    expect(normalizeState(raw)).toEqual({ version: 1, lastPreset: 'balanced', jobs: [done, errored, gif] });
+    expect(normalizeState(raw)).toEqual({ version: 1, lastPreset: 'balanced', jobs: [done, gif] });
+    expect(normalizeState({ version: 1, lastPreset: 'balanced', jobs: [errored] })).toEqual({
+      version: 1,
+      lastPreset: 'balanced',
+      jobs: [errored],
+    });
+  });
+
+  it('drops older terminal notifications on load instead of stacking them', () => {
+    const newestDone = jobAt('done', { id: 'done-newest', createdAt: 3_000 });
+    const olderError = jobAt('error', {
+      id: 'error-older',
+      createdAt: 2_000,
+      error: { code: 'conversion-failed', message: 'boom' },
+    });
+    const active = jobAt('optimizing', { id: 'active' });
+    const oldestCancelled = jobAt('cancelled', { id: 'cancelled-oldest', createdAt: 1_000 });
+    const normalized = normalizeState({
+      version: 1,
+      lastPreset: 'balanced',
+      jobs: [newestDone, olderError, active, oldestCancelled],
+    });
+    expect(normalized).toEqual({
+      version: 1,
+      lastPreset: 'balanced',
+      jobs: [newestDone, active],
+    });
   });
 
   it('drops invalid job records', () => {
@@ -192,7 +218,7 @@ describe('normalizeState', () => {
     }
   });
 
-  it('caps terminal jobs while keeping active jobs in order', () => {
+  it('keeps only the newest terminal job while keeping active jobs in order', () => {
     const active = jobAt('optimizing', { id: 'active' });
     const terminals = Array.from({ length: 12 }, (_, index) =>
       jobAt('done', { id: `done-${index}`, createdAt: 1_000 - index }),
@@ -202,16 +228,12 @@ describe('normalizeState', () => {
       lastPreset: 'match-source',
       jobs: [...terminals.slice(0, 5), active, ...terminals.slice(5)],
     });
-    expect(normalized.jobs.map(job => job.id)).toEqual([
-      ...terminals.slice(0, 5).map(job => job.id),
-      'active',
-      ...terminals.slice(5, 10).map(job => job.id),
-    ]);
+    expect(normalized.jobs.map(job => job.id)).toEqual([terminals[0]!.id, 'active']);
   });
 });
 
 describe('pruneJobs', () => {
-  it('keeps all non-terminal jobs and the newest 10 terminal jobs in order', () => {
+  it('keeps all non-terminal jobs and only the newest terminal job in order', () => {
     const terminals = Array.from({ length: 12 }, (_, index) =>
       jobAt(index % 3 === 0 ? 'error' : index % 3 === 1 ? 'cancelled' : 'done', {
         id: `terminal-${index}`,
@@ -221,11 +243,7 @@ describe('pruneJobs', () => {
     const optimizing = jobAt('optimizing', { id: 'active-optimizing' });
     const jobs = [...terminals.slice(0, 6), optimizing, ...terminals.slice(6)];
     const pruned = pruneJobs(jobs);
-    expect(pruned.map(job => job.id)).toEqual([
-      ...terminals.slice(0, 6).map(job => job.id),
-      'active-optimizing',
-      ...terminals.slice(6, 10).map(job => job.id),
-    ]);
+    expect(pruned.map(job => job.id)).toEqual([terminals[0]!.id, 'active-optimizing']);
     expect(pruned.filter(job => isNonTerminal(job.state))).toEqual([optimizing]);
     expect(jobs).toHaveLength(13);
   });
@@ -240,18 +258,19 @@ describe('pruneJobs', () => {
     ];
     const terminals = Array.from({ length: 11 }, (_, index) => jobAt('done', { id: `done-${index}` }));
     const pruned = pruneJobs([...terminals.slice(0, 3), ...active, ...terminals.slice(3)]);
-    expect(pruned).toHaveLength(15);
+    expect(pruned).toHaveLength(6);
+    expect(pruned.map(job => job.id)).toEqual(['done-0', ...active.map(job => job.id)]);
     expect(pruned.filter(job => isNonTerminal(job.state)).map(job => job.id)).toEqual(
       active.map(job => job.id),
     );
-    expect(pruned.filter(job => isTerminalState(job.state))).toHaveLength(10);
+    expect(pruned.filter(job => isTerminalState(job.state))).toHaveLength(1);
   });
 
-  it('leaves shorter and exactly-full terminal lists unchanged', () => {
+  it('leaves empty and single-terminal lists unchanged, and drops older terminal jobs', () => {
     const ten = Array.from({ length: 10 }, (_, index) => jobAt('done', { id: `done-${index}` }));
     expect(pruneJobs([])).toEqual([]);
-    expect(pruneJobs(ten)).toEqual(ten);
-    expect(pruneJobs(ten.slice(0, 9))).toEqual(ten.slice(0, 9));
+    expect(pruneJobs([ten[0]!])).toEqual([ten[0]!]);
+    expect(pruneJobs(ten)).toEqual([ten[0]!]);
   });
 });
 

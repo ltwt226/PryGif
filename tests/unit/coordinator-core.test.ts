@@ -213,7 +213,7 @@ describe('startJob', () => {
     expect(h.stored.jobs[0]).toEqual(response.job);
   });
 
-  it('accepts animated_gif media and keeps older terminal jobs newest-first', async () => {
+  it('accepts animated_gif media and keeps only the newest previous terminal job while the new job runs', async () => {
     const terminals = Array.from({ length: 10 }, (_, index) =>
       jobAt('done', { id: `done-${index}`, createdAt: 500 - index }),
     );
@@ -235,9 +235,7 @@ describe('startJob', () => {
       filename: FIXED_FILENAME,
     });
     const finalJobs = h.lastSaved().jobs;
-    expect(finalJobs).toHaveLength(11);
-    expect(finalJobs[0]?.id).toBe('job-1');
-    expect(finalJobs.slice(1).map(job => job.id)).toEqual(terminals.map(job => job.id));
+    expect(finalJobs.map(job => job.id)).toEqual(['job-1', 'done-0']);
     expect(h.lastSaved().lastPreset).toBe('compact');
   });
 
@@ -473,7 +471,7 @@ describe('startJob', () => {
     expect(h.lastSaved().jobs[0]?.state).toBe('error');
   });
 
-  it('prunes the oldest terminal job when a failed start pushes past the cap', async () => {
+  it('replaces older terminal jobs when a failed start becomes the newest terminal job', async () => {
     const terminals = Array.from({ length: 10 }, (_, index) =>
       jobAt('done', { id: `done-${index}`, createdAt: 500 - index }),
     );
@@ -483,10 +481,8 @@ describe('startJob', () => {
     await h.coordinator.startJob({ statusId: '123', preset: 'match-source', media: MEDIA });
 
     const jobs = h.lastSaved().jobs;
-    expect(jobs).toHaveLength(10);
-    expect(jobs[0]?.id).toBe('job-1');
+    expect(jobs.map(job => job.id)).toEqual(['job-1']);
     expect(jobs[0]?.state).toBe('error');
-    expect(jobs.map(job => job.id)).toEqual(['job-1', ...terminals.slice(0, 9).map(job => job.id)]);
   });
 
   it('allows another start after the previous job failed to start', async () => {

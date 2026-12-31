@@ -352,9 +352,9 @@ test('cancels an active job without saving and allows a new job to complete', as
     expect(done.result?.outputHeight).toBe(360);
     expect(typeof done.downloadId).toBe('number');
 
+    // The new grab replaces the cancelled job's notification once it finishes.
     const finalState = await getState(page);
-    expect(finalState?.jobs.map((job) => job.id)).toEqual([restarted.job.id, jobId]);
-    expect(finalState?.jobs[1]?.state).toBe('cancelled');
+    expect(finalState?.jobs.map((job) => job.id)).toEqual([restarted.job.id]);
 
     const downloads = await downloadsSearch(page, { id: done.downloadId });
     expect(downloads).toHaveLength(1);

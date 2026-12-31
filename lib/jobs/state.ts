@@ -12,7 +12,8 @@ import type {
 } from '../types';
 
 export const STATE_STORAGE_KEY = 'xgif.state.v1';
-export const MAX_TERMINAL_JOBS = 10;
+// Keep only the latest terminal notification: a new job/result replaces the previous one.
+export const MAX_TERMINAL_JOBS = 1;
 
 const TERMINAL_STATES: ReadonlySet<JobState> = new Set(['done', 'error', 'cancelled']);
 const NON_TERMINAL_STATES: ReadonlySet<JobState> = new Set([

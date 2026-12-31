@@ -10,7 +10,7 @@ Detailed engineering notes for AI agents and developers working on XGif. Keep th
 ## 1. Current state
 
 - **v1 implementation is complete** on `main` (merged via PR [#1](https://github.com/ltwt226/XGif/pull/1), merge commit `ef5d93d`).
-- **Automated checks on final tree:** TypeScript compile clean; Vitest **18 files / 294 tests**; production build + manifest guard pass; Playwright **9/9** (3 extraction, 2 pipeline, 4 job-flow) against installed Brave.
+- **Automated checks on final tree:** TypeScript compile clean; Vitest **18 files / 296 tests**; production build + manifest guard pass; Playwright **9/9** (3 extraction, 2 pipeline, 4 job-flow) against installed Brave.
 - **Manual smoke:** the user loaded the production build in logged-in Brave, tried it briefly, and reported it working. This was an **informal pass** — the full edge-case checklist (multi-media picker, >60 s warning, every preset, cancel, Show in folder, dismiss, etc.) was not individually hand-confirmed. Automated tests cover the logic and e2e flows.
 - **Not published** to any extension store and no remote service exists. The repo is private; treat sharing/publishing as a new decision.
 - **The old `xgif-v1` branch/worktree may still exist locally** and is already merged into `main`. Do not base new work on it; work from up-to-date `main`.
@@ -32,7 +32,7 @@ These are product/architecture commitments; changing any of them requires a new 
 | Conversion | Two-pass FFmpeg.wasm palette workflow only: `palettegen=stats_mode=diff` → PNG palette → `paletteuse=dither=sierra2_4a`; `-loop 0 -an`. Never the single-pass `split` graph (OOMs at 1080p). |
 | Optimization | Exactly one gifsicle pass: `-O2 --lossy=30`. Never `-O3`, never other lossy values, never repeated optimization to chase a size. No strict size target; the old ~8 MB cap is deferred. |
 | Saving | Auto-save only the finished `.gif` to Brave's Downloads folder as `xgif-YYYY-MM-DD_HH-MM-SS.gif` (local 24h time). `saveAs: false`, `conflictAction: "uniquify"`. No subfolder, source video, or sidecar files. |
-| Feedback | Popup: `Converting…` → `Optimizing…` → `Saved to Downloads` + filename + actual size + `Show in folder`; stays until dismissed. No fake percentages or system notifications. Toolbar badge shows busy/done/failed/idle. Closing popup does not cancel. |
+| Feedback | Popup: `Converting…` → `Optimizing…` → `Saved to Downloads` + filename + actual size + `Show in folder`; stays until dismissed, and a new grab replaces it (no stacked notifications). No fake percentages or system notifications. Toolbar badge shows busy/done/failed/idle. Closing popup does not cancel. |
 | Jobs | One active grab at a time; no queue UI/batch/shortcut in v1, but tracking is queue-friendly. Cancel allowed while queued/fetching/converting/optimizing (closes offscreen, shows `Stopped`, saves nothing); refused once `saving`. Long clips (>60 s known duration) warn with `Grab anyway`; never silently truncate. |
 | Scope limits | X only; not a downloader for other sites, not a media library/history UI, no paid APIs or hosted backend. |
 
@@ -64,7 +64,7 @@ Extension
 - `lib/presets.ts`: preset definitions and `computeOutputPlan` (dims/fps/scale/fps filter, no upscaling, 1080p ceiling).
 - `lib/extraction/`: cache/normalizer (`cache.ts`), page instrumentation (`page-hook.ts`), relay state machine (`relay.ts`), protocol constants.
 - `lib/media.ts`: sanitizer for untrusted `MediaItem`s from page/hook results; applied in relay and popup.
-- `lib/jobs/state.ts`: persisted `PersistedState` under single key `xgif.state.v1`; validators, pruning (10 terminal + non-terminals), queue-safe active/display selectors.
+- `lib/jobs/state.ts`: persisted `PersistedState` under single key `xgif.state.v1`; validators, pruning (newest terminal + non-terminals), queue-safe active/display selectors.
 - `lib/jobs/coordinator.ts`: queue-ready job lifecycle, gates (`startGate`/`stateGate`/`reconcileGate`), stale-offscreen cleanup, reconcile, cancel/dismiss/show; the most subtle file in the repo.
 - `lib/background/controller.ts` / `chrome.ts`: testable message routing/sender checks and Chrome dep implementations (offscreen create/close/status, downloads, badge, retries).
 - `lib/pipeline/commands.ts`, `probe.ts`, `source.ts`, `ffmpeg-loader.ts`: exact CLI args, log parser, best-variant/probe helpers, reloadable FFmpeg loader.
@@ -74,6 +74,7 @@ Extension
 ## 4. Job lifecycle and reconciliation invariants
 
 - States: non-terminal `queued | fetching | converting | optimizing | saving`; terminal `done | error | cancelled`. Persisted newest-first in `xgif.state.v1.jobs`.
+- **One terminal notification max (`MAX_TERMINAL_JOBS = 1`):** state keeps every non-terminal job plus only the newest terminal job. A new job/result replaces the previous card, so dismissing the latest result cannot resurrect an older card or badge; `normalizeState`/`pruneJobs` collapse legacy stacks on load/save. Do not raise the cap without a new decision — queue-readiness only needs non-terminal records.
 - `startJob` validates status ID, preset, media, and every variant URL (`isAllowedSourceUrl`); refuses when any non-terminal job exists (`busy`); serializes same-tick calls; creates `queued`, prunes, persists, sets badge busy, dispatches. Dispatch sets `fetching`+`startedAt`, persists, ensures offscreen, sends RUN.
 - If RUN replies "busy" for a stale offscreen, dispatch closes offscreen, ensures a fresh document, and retries RUN once; still busy → start failure. `dispatchedJobId`/`dispatching` mark ownership so reconcile cleanup never closes a document under an in-flight start/save.
 - Save flow is idempotent: persist `saving` + result metadata **before** `downloads.download`; persist returned `downloadId` **before** waiting; duplicate/concurrent result messages call `startDownload` at most once (`savesInFlight`); `saving` + `downloadId` resumes waiting only; `saving` without `downloadId` becomes `save-interrupted` (`"Save was interrupted; try again"`) rather than downloading twice.

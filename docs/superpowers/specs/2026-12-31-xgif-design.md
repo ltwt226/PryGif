@@ -109,7 +109,7 @@ All other pages (home feed, profiles, search, notifications, `/status/<id>/analy
 6. **Busy state.** If a job is already active, the primary action is disabled and the popup explains: **"XGif is still working on the previous GIF."** The job progress card is shown; the preset selector may still display the remembered choice. One grab at a time in v1.
 7. **Start.** Pressing the button sends the selected media item and preset to the background worker. The popup switches to the job progress card.
 8. **Progress.** The card shows plain stages without fake percentages: **"Converting…"** (covers fetching + conversion), then **"Optimizing…"**, plus a note that closing the popup will not cancel the job. The toolbar icon shows a busy badge. While the job is fetching, converting, or optimizing, the card also shows a small **Cancel** button. Clicking it immediately stops the job (terminating the conversion workers), marks it cancelled (shown as "Stopped"), clears the busy state, and saves no file. Cancel is not offered once the download has started.
-9. **Completion.** The card shows **"Saved to Downloads"**, the saved filename, the actual file size, and a **"Show in folder"** button. It stays visible until the user dismisses it (or starts another job) and is restored if the popup is reopened later. No timing diagnostics appear in the product UI (those were spike-only).
+9. **Completion.** The card shows **"Saved to Downloads"**, the saved filename, the actual file size, and a **"Show in folder"** button. It stays visible until the user dismisses it (or starts another job, which replaces it) and is restored if the popup is reopened later. Older result cards are not kept or stacked. No timing diagnostics appear in the product UI (those were spike-only).
 10. **Failure.** The card shows **"Couldn't create this GIF"** with a plain reason and suggestion (for example, try a smaller preset, or try again). A terminal job can be dismissed. The Grab button remains available for a new attempt; there are no automatic retries in v1.
 11. **Cancelled.** After Cancel, the card shows **"Stopped"** with a Dismiss action. No file was saved, and the Grab button is available again immediately.
 
@@ -117,7 +117,7 @@ All other pages (home feed, profiles, search, notifications, `/status/<id>/analy
 
 - Jobs are stored newest-first. The popup shows the active job if one exists, otherwise the most recent job (done, failed, or cancelled) as a compact card.
 - Dismissing a terminal job removes it from the stored list and clears the badge if it belonged to that job; it never deletes any downloaded file.
-- There is no job history list, search, or gallery. Storage retains only a small bounded set of recent job records for queue-readiness and reconciliation (recommended: latest 10 terminal jobs plus any non-terminal job).
+- There is no job history list, search, or gallery. Storage retains all non-terminal job records plus only the newest terminal job: a new job/result replaces the previous terminal notification instead of stacking it, and dismissing the latest result never resurfaces an older one.
 
 ### 5.4 Popup wireframe (text)
 
@@ -273,7 +273,7 @@ The result message to the background carries: job ID, Blob URL, final byte count
 Use `chrome.storage.local` (suggested keys, builder may refine names):
 
 - `xgif.lastPreset`: `PresetId` (default `match-source`).
-- `xgif.jobs`: array of `JobRecord`, newest first, capped at 10 terminal jobs plus any non-terminal job.
+- `xgif.jobs`: array of `JobRecord`, newest first, all non-terminal jobs plus only the newest terminal job (the latest result notification).
 - A short schema version on stored data for future migrations.
 
 ```ts

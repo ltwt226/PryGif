@@ -49,7 +49,7 @@ npm.cmd run prepare:assets  # copy FFmpeg.wasm and gifsicle worker into public/
 - Every finished GIF gets one light automatic optimization pass at lossy compression level 15–30. The earlier ~8 MB size cap is deferred for now.
 - Popup quality presets: Match source (default; source frame rate, resolution ceiling 1080p), Balanced (shorter side ≤720 px, ≤15 fps), Compact (shorter side ≤480 px, ≤15 fps). Presets scale down only; the popup remembers the last preset. No pre-conversion size estimate.
 - Saving: the finished GIF auto-saves to Brave's Downloads folder, GIF only, named `xgif-YYYY-MM-DD_HH-MM-SS.gif` in local 24-hour time. No sidecar files.
-- Feedback: popup shows Converting → Optimizing → Saved to Downloads (filename, actual size, Show in folder), staying open until closed. Closing the popup does not cancel the job; the toolbar icon shows busy/done/failed. No system notifications in v1.
+- Feedback: popup shows Converting → Optimizing → Saved to Downloads (filename, actual size, Show in folder), staying open until closed. A new grab replaces the previous result notification instead of stacking them. Closing the popup does not cancel the job; the toolbar icon shows busy/done/failed. No system notifications in v1.
 - Long videos: over roughly 60 s (tunable threshold), the popup shows the duration and warns, but still allows “Grab anyway.” No silent truncation or hard cap in v1; conversion failures are reported plainly.
 - One grab at a time in v1; no queue, batch, or keyboard shortcut. While busy, another post's popup says XGif is still working on the previous GIF. Model each grab as its own job with stable identity and state so a queue can be added later without redesigning conversion or tracking.
 - Target: Brave on the user's desktop (Windows), on X in the browser.
@@ -66,7 +66,7 @@ npm.cmd run prepare:assets  # copy FFmpeg.wasm and gifsicle worker into public/
 - Every finished GIF gets one automatic light optimization pass at lossy compression level 15–30. Do not chase the old ~8 MB cap or add repeated recompression unless a new decision says to.
 - Respect the 1080p ceiling ("shorter side ≤1080 px") and the three-preset model. Do not add extra presets, custom quality fields, upscaling, or pre-conversion size estimates without a new decision.
 - Keep saving automatic to Downloads with the `xgif-YYYY-MM-DD_HH-MM-SS.gif` filename and no extra files; changing that needs a new decision.
-- Keep feedback in the popup and toolbar icon, with jobs surviving popup close. Do not add system notifications or fake progress percentages without a new decision.
+- Keep feedback in the popup and toolbar icon, with jobs surviving popup close. A new grab replaces the previous result notification; do not keep a stack of old terminal notifications. Do not add system notifications or fake progress percentages without a new decision.
 - Never silently truncate long videos or impose a hard duration cap; warn and let the user proceed unless a new decision changes that.
 - Do not add queue, batch, or keyboard-shortcut behavior in v1 without a new decision, but keep job tracking queue-friendly so adding one later does not require a redesign.
 - The third-party sites in the brief are the workflow being replaced, not an implementation. If a remote service is ever considered as an implementation detail, raise it as an explicit decision.
