@@ -2,8 +2,8 @@
 
 Detailed engineering notes for AI agents and developers working on XGif. Keep this practical: what is settled, how the pieces fit, where the sharp edges are, and how to verify a change.
 
-- **Last updated:** 2026-12-31 (reflects `main` at `ef5d93d`, v1 complete)
-- **Repository:** <https://github.com/ltwt226/XGif> (private)
+- **Last updated:** 2026-12-31 (reflects `main` after `af42a7b`: v1 complete, private GitHub repo + handbook in place)
+- **Repository:** <https://github.com/ltwt226/XGif> (private; local `origin`, `main` tracks `origin/main`)
 - **Read first:** [AGENTS.md](../AGENTS.md) (operating guardrails), [docs/decisions.md](decisions.md) (authoritative decision log), and the [approved design](superpowers/specs/2026-12-31-xgif-design.md).
 - **Authority:** current user instruction > `docs/decisions.md` / approved design > this handbook > the implementation plan. If code and this file disagree, check the decision log; update both when a real choice changes.
 
@@ -138,6 +138,12 @@ Extension
   - UI/polish: `lib/popup/view.ts`/`JobCard` transitively import `wxt/browser` via `state.ts`; `formatBytes` unit boundary rounding; `Show in folder` guard uses `!== undefined`; busy copy only shown in found-media branch; small uppercase labels; `EXTRACT_STATUSES` not compile-time tied to the union; a couple of minor popup test gaps; README command block omits `build:e2e`; AGENTS cites the machine Node path.
   - Bundle: unused local Vite worker chunk and unused `@ffmpeg/ffmpeg` CDN constants remain in strings (never loaded); gifsicle worker override assigned per call.
 - **Deliberately not verified by hand yet:** full manual smoke checklist edges listed in §7 (automated coverage exists, but real logged-in X can change and should be re-checked before a release or after touching extraction).
+- **Next-up candidates (not commitments; record decisions first):**
+  - Complete the full manual smoke checklist in logged-in Brave (multi-media picker, >60 s warning, every preset, Cancel, Show in folder, Dismiss).
+  - Validate Balanced/Compact output quality and size on real clips; revisit a size target only if sharing needs it.
+  - Queue support: job records are queue-friendly, but the coordinator currently enforces one active job and reconcile marks queued jobs behind a live active job as interrupted; design the queue state machine and UI together before enabling it.
+  - Public-sharing prep: licensing/source-availability review for FFmpeg core and gifsicle (GPL), bundle cleanup (unused worker chunk/CDN constants), extension-store packaging/permission review.
+  - Pick up relevant minor debt from PR #1 when touching those areas.
 
 ## 9. Working agreements for changes
 
@@ -147,3 +153,31 @@ Extension
 4. **Verify before claiming done:** run compile, unit tests, production build + manifest guard, e2e (fixture cached), then production build + guard again; leave `.output` as production. Changes to extraction should include real-Brave manual smoke when possible.
 5. **Repo hygiene:** don't commit `node_modules/`, `.output/`, `.wxt/`, `test-results/`, `public/ffmpeg/`, `public/gifsicle-worker.js`, `tests/fixtures/.cache/`, `.superpowers/`, `.worktrees/`. Do not commit downloaded GIFs or user data. Keep throwaway experiments out of the repo unless promoted via a decision.
 6. **Docs to update alongside code:** `docs/decisions.md` for any real choice; this handbook for architecture/pitfalls/test changes; `README.md`/`AGENTS.md` for commands/layout/status; design doc only when the approved design changes.
+7. **Repo workflow:** start from up-to-date `main` (`git fetch origin`, fast-forward `main`), do changes on a feature branch/worktree, push and open a PR, and merge once required checks are green. The remote is private (`origin` → `ltwt226/XGif`); do not make it public, publish to an extension store, or add a remote service without a recorded decision. The old `xgif-v1` branch/worktree is merged history — do not continue work from it.
+
+## 10. Change recipes (where to edit, what to update)
+
+| If changing... | Start here | Also update / verify |
+|---|---|---|
+| A product behavior or default | `docs/decisions.md` (new entry first); approved design if it changes architecture | Affected code, unit + e2e tests, manual smoke, handbook §2/§7 |
+| Conversion commands, presets, scaling, probe | `lib/presets.ts`, `lib/pipeline/commands.ts`, `lib/pipeline/source.ts`, `entrypoints/offscreen/run-job.ts` | `tests/unit/presets.test.ts`, `pipeline-commands.test.ts`, `pipeline-source.test.ts`, `ffmpeg-loader.test.ts`; `tests/e2e/pipeline.spec.ts`; handbook §6 |
+| Popup copy, states, actions | `components/popup/*`, `lib/popup/view.ts`, `entrypoints/popup/App.tsx` | `tests/unit/popup-view.test.tsx`, `popup-format.test.ts`, `popup-app.test.tsx`; design copy if product-facing; manual popup check |
+| X extraction / media parsing | `lib/extraction/cache.ts`, `page-hook.ts`, `relay.ts`, `protocol.ts`, `lib/media.ts` | `tests/unit/extraction-*`, `tests/e2e/extraction.spec.ts`; real logged-in X smoke (X changes without notice) |
+| Job lifecycle, recovery, saves, cancel | `lib/jobs/coordinator.ts`, `lib/jobs/state.ts`, `lib/messages.ts`, `lib/background/*` | `coordinator-core.test.ts`, `coordinator-recovery.test.ts`, `background-controller.test.ts`, `background-chrome.test.ts`, `tests/e2e/job-flow.spec.ts`; add a regression test for every race/error-ordering fix |
+| Manifest, permissions, CSP, E2E mode | `wxt.config.ts`, `scripts/verify-manifest.mjs`, `scripts/prepare-e2e-build.mjs` | `npm run build && npm run verify:manifest`; confirm production has no localhost/bridge/E2E flag; rerun e2e; record a decision for privacy/user-visible changes |
+| Stored schema (`xgif.state.v1`) | `lib/types.ts`, `lib/jobs/state.ts` (`normalizeState`/`loadState`) | Bump/version migrations carefully; update coordinator, popup, and state/coordinator tests; never silently drop an active job |
+| Test/build tooling | `package.json`, `vitest.config.ts`, `playwright.config.ts`, `scripts/*` | `README.md`, `AGENTS.md`, handbook §7; preserve the production-vs-E2E build distinction and manifest guard |
+
+## 11. Troubleshooting quick hits
+
+- **`node` not recognized or `npm.ps1` blocked:** prepend `C:\Program Files\nodejs` to `PATH` in the same PowerShell command and use `npm.cmd`/`npx.cmd` (see §7).
+- **`verify:manifest` complains about `127.0.0.1`, `bridge.html`, or `__XGIF_E2E__`:** `.output/chrome-mv3` still holds the E2E build from `test:e2e`. Run `npm run build` (production) then `npm run verify:manifest`.
+- **E2E skips or cannot find Brave/fixture:** confirm `C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe` (or set `BRAVE_PATH`) and run `npm run fixtures:e2e` once to cache `tests/fixtures/.cache/sample-360.mp4`.
+- **Playwright e2e ends with a wrapper exit-1 line on Windows:** Node may print a color-warning line to stderr after Playwright reports all tests passed; read the Playwright summary and JSON `error` field before treating it as a test failure.
+- **Popup says it cannot read the page right after loading/reloading the extension:** reload the already-open X post once so the `document_start` hook and relay are injected, then reopen the popup. Persistent failure: check manifest content scripts guard and `hook-missing`.
+- **Popup says "No video or GIF" on a real video post:** confirm it is a focused single-post page and the focal status ID is correct; X may have changed payload shapes or the capture missed. Start with `tests/unit/extraction-*` + `tests/e2e/extraction.spec.ts`, then real-X smoke.
+- **Conversion fails on a heavy/long clip:** browser WASM is memory/time bound; use a smaller preset, expect long jobs to take minutes, and note there is no hard duration cap. The offscreen document retains the specific error (`source-rejected`/`fetch-failed`/`probe-failed`/`conversion-failed`/`optimize-failed`) across service-worker suspension; a generic `interrupted` for a real conversion failure is an ordering regression (see §4).
+- **Raw `"Offscreen is busy"` reaches the user:** the coordinator retries a stale/busy offscreen once by closing and recreating it; if it still surfaces, the stale document could not be closed or two jobs raced — inspect coordinator/background tests.
+- **Playwright download filename looks like a GUID:** Playwright rewrites extension downloads to artifact paths; product naming is asserted through `job.filename` and file bytes. Do not change product code for this.
+- **State appears stuck busy after a browser/tab crash:** startup reconcile should mark orphaned non-terminal jobs interrupted or resume saves; inspect `xgif.state.v1`, `coordinator-recovery` tests, and offscreen status handling.
+- **Message/protocol change causes silent popup or background failures:** update `lib/messages.ts` plus both sender and receiver, extend offscreen status validation in `lib/background/chrome.ts`, and rerun background/coordinator/e2e suites; offscreen-originated `XGIF_JOB_*` messages are only accepted from the offscreen document URL.
