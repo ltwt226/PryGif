@@ -25,10 +25,10 @@ const UNSUPPORTED_MESSAGE = 'Open a focused X post first.';
 const LOADING_MESSAGE = 'Reading the post…';
 const NO_MEDIA_MESSAGE = 'No video or GIF found in this post.';
 const NOT_FOUND_MESSAGE =
-  "XGif couldn't read this post yet. Wait for the post to finish loading, then open XGif again.";
+  "PryGif couldn't read this post yet. Wait for the post to finish loading, then open PryGif again.";
 const HOOK_MISSING_MESSAGE =
-  "XGif couldn't read this page. Reload the post once, then click the XGif icon again.";
-const BUSY_MESSAGE = 'XGif is still working on the previous GIF.';
+  "PryGif couldn't read this page. Reload the post once, then click the PryGif icon again.";
+const BUSY_MESSAGE = 'PryGif is still working on the previous GIF.';
 
 export function PopupView({ view, actions }: PopupViewProps) {
   const { page, extraction, job, version } = view;
@@ -124,7 +124,7 @@ export function PopupView({ view, actions }: PopupViewProps) {
       <header className="xgif-header">
         <div className="xgif-heading">
           <div className="xgif-title-row">
-            <h1 className="xgif-title">XGif</h1>
+            <h1 className="xgif-title">PryGif</h1>
             {version ? <span className="xgif-version">v{version}</span> : null}
           </div>
           <span className="xgif-badge">local only</span>

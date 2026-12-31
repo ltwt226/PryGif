@@ -38,7 +38,7 @@ import type { ConversionSettings, PersistedState, PresetId } from '../../lib/typ
 const RECONCILE_INTERVAL_MS = 3000;
 const MAX_ERROR_DETAIL_LENGTH = 160;
 
-const READ_FAILURE_MESSAGE = "XGif couldn't read this page. Reload the post once, then try again.";
+const READ_FAILURE_MESSAGE = "PryGif couldn't read this page. Reload the post once, then try again.";
 const START_FAILURE_MESSAGE = 'Could not start.';
 const ACTION_FAILURE_MESSAGE = 'Something went wrong. Please try again.';
 const SETTINGS_SAVE_ERROR = 'Could not save settings. Please try again.';

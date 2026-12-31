@@ -1,4 +1,4 @@
-# XGif popup theme catalog
+# PryGif popup theme catalog
 
 > **Status:** source reference for the three palettes shipped in the popup's **Settings** screen as of v0.4.0: **OLED** (dark only), **Aubergine Neutral** (default for both modes), and **Legacy Slate**. The token values below are the ones in `entrypoints/popup/style.css`.
 >

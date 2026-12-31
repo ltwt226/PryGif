@@ -2,6 +2,18 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Media picker label "X GIF" shortened to "GIF" (0.4.3)
+
+- **GIF media items now read `GIF` instead of `X GIF`.** `describeMediaItem` in `components/popup/MediaPicker.tsx` emits `GIF` for `animated_gif` items, matching the plain `Video` label for regular videos; duration, dimensions, and the best-variant line are unchanged. Reason: the extension is now PryGif and is dropping X-specific ties, so the label describes the media, not the source platform. Only UI copy and unit-test expectations changed; no data, storage, permission, or pipeline changes.
+- **Version bumped 0.4.2 → 0.4.3** (patch, UI copy).
+
+## 2026-12-31: Renamed from XGif to PryGif (0.4.2)
+
+- **Extension name is now PryGif.** Replaces the placeholder working title XGif so the name no longer ties the product to X. Chosen after a name search; a quick scan found no Chrome Web Store listing for "PryGif"/"Pry Gif", no registered `prygif.com`/`.app`/`.dev`/`.io`/`.co`/`.gg` domain, no npm/PyPI package, no GitHub user/repo, no `@prygif` YouTube or Bluesky handle, and no exact trademark (nearest marks were unrelated: PREGIS, PREGIO, PROGIS, PRYMID). Not a legal clearance.
+- **What changed:** manifest `name` and `action.default_title`, popup `<title>` and header `h1`, offscreen page title, user-facing popup/coordinator messages and console prefixes, the `verify-manifest.mjs` name guard, `package.json`/lockfile name (`xgif` → `prygif`), unit tests, README, AGENTS.md, `docs/agent.md`, `docs/product-brief.md`, `docs/themes.md`, and the E2E bridge title. Version bumped 0.4.1 → 0.4.2 (patch, rename).
+- **What stays `xgif` on purpose:** storage keys (`xgif.state.v1`, `xgif.settings.v1`, `xgif.theme.v1`, `xgif.palette.v1`), runtime message types (`XGIF_*`), CSS classes/tokens (`.xgif-*`, `--xgif-*`), content-script filenames, build flags/env vars and output path, the repo folder, and the download filename prefix `xgif-YYYY-MM-DD_HH-MM-SS.gif`. Keeping the storage keys avoids a migration for existing installs; the download filename prefix is a separate product choice (revisit if saved files should become `prygif-...`).
+- **Header fit:** PryGif fits the 380 px header with ~50 px between the heading and the right-hand controls (XGif had ~65 px); the existing 380 px e2e layout checks still pass.
+
 ## 2026-12-31: Settings title anchored to the right (0.4.1)
 
 - **Settings heading moves to the right edge of its row.** `.xgif-settings-top` now uses `justify-content: space-between`, so the `Back` button stays anchored to the content's left edge and the `Settings` heading sits at the right edge, aligned with the popup header/content column (364px in the 380px popup). DOM order stays Back → Settings for keyboard/reading order; no logic, palette, layout-height, or storage changes.

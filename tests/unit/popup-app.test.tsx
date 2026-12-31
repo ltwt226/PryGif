@@ -422,7 +422,7 @@ describe('App extraction', () => {
 
     expect(await screen.findByText('Found 2 video/GIF items')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /^Video/ })).toBeChecked();
-    expect(screen.getByRole('radio', { name: /X GIF/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /^GIF/ })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeEnabled();
   });
@@ -447,7 +447,7 @@ describe('App extraction', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
-      "XGif couldn't read this page. Reload the post once, then try again. (Could not establish connection. Receiving end does not exist.)",
+      "PryGif couldn't read this page. Reload the post once, then try again. (Could not establish connection. Receiving end does not exist.)",
     );
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
@@ -458,7 +458,7 @@ describe('App extraction', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
-      "XGif couldn't read this page. Reload the post once, then try again. (Extraction failed.)",
+      "PryGif couldn't read this page. Reload the post once, then try again. (Extraction failed.)",
     );
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
@@ -469,7 +469,7 @@ describe('App extraction', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
-      "XGif couldn't read this page. Reload the post once, then try again.",
+      "PryGif couldn't read this page. Reload the post once, then try again.",
     );
     expect(alert.textContent).not.toContain('(');
   });
@@ -484,7 +484,7 @@ describe('App extraction', () => {
     const first = render(<App />);
     expect(
       await screen.findByText(
-        "XGif couldn't read this page. Reload the post once, then click the XGif icon again.",
+        "PryGif couldn't read this page. Reload the post once, then click the PryGif icon again.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
@@ -499,7 +499,7 @@ describe('App extraction', () => {
     render(<App />);
     expect(
       await screen.findByText(
-        "XGif couldn't read this post yet. Wait for the post to finish loading, then open XGif again.",
+        "PryGif couldn't read this post yet. Wait for the post to finish loading, then open PryGif again.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
@@ -661,7 +661,7 @@ describe('App grab and job actions', () => {
     fakeBrowser.tabs.sendMessage.mockResolvedValue(found([VIDEO, GIF]));
     render(<App />);
 
-    const gif = await screen.findByRole('radio', { name: /X GIF/ });
+    const gif = await screen.findByRole('radio', { name: /^GIF/ });
     fireEvent.click(gif);
     expect(gif).toBeChecked();
 
@@ -679,7 +679,7 @@ describe('App grab and job actions', () => {
 
     emitState(stateWith([makeJob('fetching')]));
     expect(await screen.findByText('Converting…')).toBeInTheDocument();
-    expect(screen.getByText('XGif is still working on the previous GIF.')).toBeInTheDocument();
+    expect(screen.getByText('PryGif is still working on the previous GIF.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
 

@@ -20,7 +20,7 @@ It is slow, manual, and depends on third-party sites for something that should b
 
 ## What I want instead
 
-While scrolling X in Brave, I open a post, click the XGif toolbar icon, and confirm once to get the media:
+While scrolling X in Brave, I open a post, click the PryGif toolbar icon, and confirm once to get the media:
 
 - A video is downloaded at the highest available quality and converted to a GIF.
 - A post that is an X "GIF" (served as a silent looping video) also comes out as a true `.gif`, not the original video file.
@@ -35,7 +35,7 @@ While scrolling X in Brave, I open a post, click the XGif toolbar icon, and conf
 - Runs as a pure Brave extension on desktop (the user's browser; currently Windows). No separate helper app or remote service is required for v1.
 - Triggered from the Brave toolbar icon, which opens a confirmation popup; no buttons are injected into X.
 - Works only on a focused post page on `x.com` or `twitter.com` (with or without `www.`), e.g. `https://x.com/<user>/status/<id>`, opened from the feed or elsewhere. It does not activate on the feed, profiles, search, or other non-post views.
-- Assumes the user is logged in to X in Brave; uses the active page/session with no separate login flow or stored credentials. Posts that require login, are age-restricted, or are follower-only/protected are in scope when the logged-in session can view and play them; XGif does not bypass restrictions. If no playable media is available, the popup says so.
+- Assumes the user is logged in to X in Brave; uses the active page/session with no separate login flow or stored credentials. Posts that require login, are age-restricted, or are follower-only/protected are in scope when the logged-in session can view and play them; PryGif does not bypass restrictions. If no playable media is available, the popup says so.
 - Video download chooses the highest quality option when a choice exists.
 - Videos convert to GIF using mature local engines, not a hand-written encoder; working choice is FFmpeg plus gifsicle/lossygif, with gifski as an option.
 - Both video posts and X "GIF" posts produce a true `.gif` file; the original looping video is not returned.
@@ -46,10 +46,10 @@ While scrolling X in Brave, I open a post, click the XGif toolbar icon, and conf
 - Finished GIF saves automatically to Brave's Downloads folder, with no forced save dialog or subfolder; if Brave is set to ask where to save files, that browser setting still applies.
 - Only the finished `.gif` is saved, not the source video. Filename format: `xgif-YYYY-MM-DD_HH-MM-SS.gif` in local 24-hour time.
 - Feedback: popup shows “Converting…” then “Optimizing…”; on success it shows “Saved to Downloads,” the filename, actual file size, and a “Show in folder” button until closed. Closing the popup does not cancel the job; the toolbar icon shows busy, done, or failed. No system notifications in v1.
-- While a job is fetching, converting, or optimizing, the popup offers Cancel: it stops the job immediately, saves nothing, shows “Stopped,” and frees XGif for a new grab. Cancel is not offered once saving has started.
+- While a job is fetching, converting, or optimizing, the popup offers Cancel: it stops the job immediately, saves nothing, shows “Stopped,” and frees PryGif for a new grab. Cancel is not offered once saving has started.
 - GIF rendering defaults: two-pass palette workflow with `palettegen=stats_mode=diff`, `paletteuse=dither=sierra2_4a`, infinite loop, no audio; one gifsicle optimization pass at `-O2 --lossy=30`.
 - Long sources (over roughly 60 seconds initially; threshold tunable): the popup shows the duration and warns that the GIF will be very large and may be slow or fail, but still allows “Grab anyway.” No silent truncation; conversion failures are reported plainly.
-- One grab at a time in v1; no queue, batch, or keyboard shortcut. While a job is running, another post's popup says XGif is still working on the previous GIF. Job tracking stays queue-friendly so a queue can be added later without redesign, though no queue UI or behavior exists in v1.
+- One grab at a time in v1; no queue, batch, or keyboard shortcut. While a job is running, another post's popup says PryGif is still working on the previous GIF. Job tracking stays queue-friendly so a queue can be added later without redesign, though no queue UI or behavior exists in v1.
 - Scope boundaries: X posts on `x.com`/`twitter.com` only; not a general-purpose downloader, not a media library or manager, and no paid APIs or hosted backend.
 - Simple: one obvious action per post, zero or near-zero configuration.
 
@@ -61,7 +61,7 @@ Product decisions are recorded in [decisions.md](decisions.md), and the technica
 
 ## What success looks like
 
-Scrolling X in Brave, I spot a video or GIF, open the post, click the XGif toolbar icon, confirm, and end up with a shareable GIF after a light automatic optimization pass—without opening another tab or thinking about settings.
+Scrolling X in Brave, I spot a video or GIF, open the post, click the PryGif toolbar icon, confirm, and end up with a shareable GIF after a light automatic optimization pass—without opening another tab or thinking about settings.
 
 ## Risks and things to keep in mind
 

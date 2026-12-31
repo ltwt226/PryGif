@@ -120,7 +120,7 @@ describe('PopupView header', () => {
   it('shows the extension version next to the title', () => {
     renderView({ version: '1.2.3' });
 
-    expect(screen.getByRole('heading', { name: 'XGif' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'PryGif' })).toBeInTheDocument();
     expect(screen.getByText('v1.2.3')).toBeInTheDocument();
   });
 
@@ -245,7 +245,7 @@ describe('PopupView page and extraction states', () => {
     renderView({ extraction: readyStatus('not-found') });
 
     expect(
-      screen.getByText("XGif couldn't read this post yet. Wait for the post to finish loading, then open XGif again."),
+      screen.getByText("PryGif couldn't read this post yet. Wait for the post to finish loading, then open PryGif again."),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
@@ -254,26 +254,26 @@ describe('PopupView page and extraction states', () => {
     renderView({ extraction: readyStatus('hook-missing') });
 
     expect(
-      screen.getByText("XGif couldn't read this page. Reload the post once, then click the XGif icon again."),
+      screen.getByText("PryGif couldn't read this page. Reload the post once, then click the PryGif icon again."),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
 
   it('shows the returned error when extraction responds ok:false', () => {
     renderView({
-      extraction: { phase: 'ready', response: { ok: false, error: 'Could not reach the XGif relay on this page.' } },
+      extraction: { phase: 'ready', response: { ok: false, error: 'Could not reach the PryGif relay on this page.' } },
     });
 
-    expect(screen.getByText('Could not reach the XGif relay on this page.')).toBeInTheDocument();
+    expect(screen.getByText('Could not reach the PryGif relay on this page.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
 
   it('shows the extraction error message without Grab', () => {
     renderView({
-      extraction: { phase: 'error', message: 'XGif could not read this page. Reload the post once and try again.' },
+      extraction: { phase: 'error', message: 'PryGif could not read this page. Reload the post once and try again.' },
     });
 
-    expect(screen.getByText('XGif could not read this page. Reload the post once and try again.')).toBeInTheDocument();
+    expect(screen.getByText('PryGif could not read this page. Reload the post once and try again.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
 
@@ -296,7 +296,7 @@ describe('PopupView single media, presets, and grab', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('labels X GIF media correctly and omits unknown duration and dimensions', () => {
+  it('labels GIF media correctly and omits unknown duration and dimensions', () => {
     const gifOnly = media({
       id: 'gif-only',
       kind: 'animated_gif',
@@ -308,7 +308,7 @@ describe('PopupView single media, presets, and grab', () => {
     });
     renderView({ extraction: readyFound([gifOnly]) });
 
-    expect(screen.getByText('X GIF')).toBeInTheDocument();
+    expect(screen.getByText('GIF')).toBeInTheDocument();
     expect(screen.getByText('MP4 · highest quality selected')).toBeInTheDocument();
     expect(screen.queryByText(/ s$/)).not.toBeInTheDocument();
   });
@@ -367,7 +367,7 @@ describe('PopupView single media, presets, and grab', () => {
     renderView({ starting: true });
 
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeDisabled();
-    expect(screen.queryByText('XGif is still working on the previous GIF.')).not.toBeInTheDocument();
+    expect(screen.queryByText('PryGif is still working on the previous GIF.')).not.toBeInTheDocument();
   });
 
   it('keeps the preset selector usable while a job is active', () => {
@@ -385,7 +385,7 @@ describe('PopupView media picker', () => {
     const group = screen.getByRole('radiogroup', { name: 'Media' });
     const radios = within(group).getAllByRole('radio');
     const videoRadio = within(group).getByRole('radio', { name: 'Video · 4.5 s · 704×1248' });
-    const gifRadio = within(group).getByRole('radio', { name: 'X GIF · 3.5 s · 480×382' });
+    const gifRadio = within(group).getByRole('radio', { name: 'GIF · 3.5 s · 480×382' });
 
     expect(radios).toHaveLength(2);
     expect(screen.getByText('Found 2 video/GIF items')).toBeInTheDocument();
@@ -399,7 +399,7 @@ describe('PopupView media picker', () => {
 
     // Re-render as the controlled parent would, then switch back to the first item.
     rerender(<PopupView view={makeView({ extraction: readyFound([VIDEO, GIF]), selectedMediaIndex: 1 })} actions={actions} />);
-    expect(within(group).getByRole('radio', { name: 'X GIF · 3.5 s · 480×382' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'GIF · 3.5 s · 480×382' })).toBeChecked();
     fireEvent.click(within(group).getByRole('radio', { name: 'Video · 4.5 s · 704×1248' }));
     expect(actions.onSelectMedia).toHaveBeenCalledTimes(2);
     expect(actions.onSelectMedia).toHaveBeenLastCalledWith(0);
@@ -410,7 +410,7 @@ describe('PopupView media picker', () => {
     const group = screen.getByRole('radiogroup', { name: 'Media' });
 
     expect(within(group).getByRole('radio', { name: 'Video · 4.5 s · 704×1248' })).not.toBeChecked();
-    expect(within(group).getByRole('radio', { name: 'X GIF · 3.5 s · 480×382' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'GIF · 3.5 s · 480×382' })).toBeChecked();
   });
 
   it('renders allowed thumbnails only for multiple items and falls back on image error', () => {
@@ -435,7 +435,7 @@ describe('PopupView media picker', () => {
     expect(firstOption!.querySelector('.xgif-thumb-placeholder')).not.toBeNull();
     expect(group.querySelectorAll('img')).toHaveLength(1);
 
-    fireEvent.click(within(group).getByRole('radio', { name: 'X GIF · 3.5 s · 480×382' }));
+    fireEvent.click(within(group).getByRole('radio', { name: 'GIF · 3.5 s · 480×382' }));
     expect(actions.onSelectMedia).toHaveBeenCalledWith(1);
   });
 
@@ -469,7 +469,7 @@ describe('PopupView media picker', () => {
 
     expect(within(group).getAllByRole('radio').map(radio => radio.closest('label')?.textContent?.trim())).toEqual([
       'Video · 4.5 s · 704×1248',
-      'X GIF · 3.5 s · 480×382',
+      'GIF · 3.5 s · 480×382',
     ]);
   });
 });
@@ -547,8 +547,8 @@ describe('PopupView job card', () => {
 
     const grab = screen.getByRole('button', { name: 'Grab as GIF' });
     expect(grab).toBeDisabled();
-    expect(grab).toHaveAccessibleDescription('XGif is still working on the previous GIF.');
-    expect(screen.getByText('XGif is still working on the previous GIF.')).toBeInTheDocument();
+    expect(grab).toHaveAccessibleDescription('PryGif is still working on the previous GIF.');
+    expect(screen.getByText('PryGif is still working on the previous GIF.')).toBeInTheDocument();
 
     fireEvent.click(within(card).getByRole('button', { name: 'Cancel' }));
     expect(actions.onCancel).toHaveBeenCalledTimes(1);
@@ -564,7 +564,7 @@ describe('PopupView job card', () => {
       screen.getByText('You can close this popup. The job keeps running in the background.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeDisabled();
-    expect(screen.getByText('XGif is still working on the previous GIF.')).toBeInTheDocument();
+    expect(screen.getByText('PryGif is still working on the previous GIF.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(actions.onCancel).toHaveBeenCalledWith('job-1');
@@ -579,7 +579,7 @@ describe('PopupView job card', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Optimizing…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeDisabled();
-    expect(screen.getByText('XGif is still working on the previous GIF.')).toBeInTheDocument();
+    expect(screen.getByText('PryGif is still working on the previous GIF.')).toBeInTheDocument();
   });
 
   it('shows the done card with filename, size, Show in folder, and Dismiss', () => {
@@ -602,7 +602,7 @@ describe('PopupView job card', () => {
     expect(actions.onDismiss).toHaveBeenCalledTimes(1);
     expect(actions.onDismiss).toHaveBeenCalledWith(job.id);
 
-    expect(screen.queryByText('XGif is still working on the previous GIF.')).not.toBeInTheDocument();
+    expect(screen.queryByText('PryGif is still working on the previous GIF.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeEnabled();
   });
 
@@ -657,7 +657,7 @@ describe('PopupView job card', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Dismiss' }));
     expect(actions.onDismiss).toHaveBeenCalledWith(job.id);
 
-    expect(screen.queryByText('XGif is still working on the previous GIF.')).not.toBeInTheDocument();
+    expect(screen.queryByText('PryGif is still working on the previous GIF.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeEnabled();
   });
 
@@ -682,7 +682,7 @@ describe('PopupView job card', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Dismiss' }));
     expect(actions.onDismiss).toHaveBeenCalledWith(job.id);
 
-    expect(screen.queryByText('XGif is still working on the previous GIF.')).not.toBeInTheDocument();
+    expect(screen.queryByText('PryGif is still working on the previous GIF.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeEnabled();
   });
 
@@ -690,7 +690,7 @@ describe('PopupView job card', () => {
     renderView({ extraction: readyStatus('no-media'), job: makeJob('optimizing') });
 
     expect(screen.getByText('Optimizing…')).toBeInTheDocument();
-    expect(screen.queryByText('XGif is still working on the previous GIF.')).not.toBeInTheDocument();
+    expect(screen.queryByText('PryGif is still working on the previous GIF.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
   });
 
@@ -702,7 +702,7 @@ describe('PopupView job card', () => {
 
     expect(screen.getByRole('button', { name: 'Grab anyway' })).toBeDisabled();
     expect(screen.getByRole('note')).toHaveTextContent('60.0 s');
-    expect(screen.getByText('XGif is still working on the previous GIF.')).toBeInTheDocument();
+    expect(screen.getByText('PryGif is still working on the previous GIF.')).toBeInTheDocument();
   });
 });
 

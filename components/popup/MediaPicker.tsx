@@ -16,7 +16,7 @@ function formatDimensions(width: number | undefined, height: number | undefined)
 }
 
 function describeMediaItem(item: MediaItem): string {
-  const parts = [item.kind === 'animated_gif' ? 'X GIF' : 'Video'];
+  const parts = [item.kind === 'animated_gif' ? 'GIF' : 'Video'];
   const duration = formatDuration(item.durationMs);
   if (duration !== null) parts.push(duration);
   const dimensions = formatDimensions(item.width, item.height);
