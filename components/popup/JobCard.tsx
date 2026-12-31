@@ -35,17 +35,17 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
     case 'done':
       return (
         <>
-          <p className="xgif-job-status xgif-job-status-done">Saved to Downloads</p>
-          <p className="xgif-job-file">
-            <span className="xgif-job-filename">{savedDisplayName(job)}</span>
-            <span className="xgif-job-sep"> · </span>
-            <span className="xgif-job-size">{savedSize(job)}</span>
+          <p className="prygif-job-status prygif-job-status-done">Saved to Downloads</p>
+          <p className="prygif-job-file">
+            <span className="prygif-job-filename">{savedDisplayName(job)}</span>
+            <span className="prygif-job-sep"> · </span>
+            <span className="prygif-job-size">{savedSize(job)}</span>
           </p>
-          <div className="xgif-job-actions">
+          <div className="prygif-job-actions">
             {job.downloadId !== undefined ? (
               <button
                 type="button"
-                className="xgif-button xgif-button-secondary"
+                className="prygif-button prygif-button-secondary"
                 onClick={() => actions.onShowInFolder(job.id)}
               >
                 Show in folder
@@ -53,7 +53,7 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
             ) : null}
             <button
               type="button"
-              className="xgif-button xgif-button-secondary"
+              className="prygif-button prygif-button-secondary"
               onClick={() => actions.onDismiss(job.id)}
             >
               Dismiss
@@ -64,12 +64,12 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
     case 'error':
       return (
         <>
-          <p className="xgif-job-status xgif-job-status-error">Couldn't create this GIF</p>
-          {job.error ? <p className="xgif-job-reason">{job.error.message}</p> : null}
-          <div className="xgif-job-actions">
+          <p className="prygif-job-status prygif-job-status-error">Couldn't create this GIF</p>
+          {job.error ? <p className="prygif-job-reason">{job.error.message}</p> : null}
+          <div className="prygif-job-actions">
             <button
               type="button"
-              className="xgif-button xgif-button-secondary"
+              className="prygif-button prygif-button-secondary"
               onClick={() => actions.onDismiss(job.id)}
             >
               Dismiss
@@ -80,12 +80,12 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
     case 'cancelled':
       return (
         <>
-          <p className="xgif-job-status">Stopped</p>
-          <p className="xgif-job-note">No file was saved.</p>
-          <div className="xgif-job-actions">
+          <p className="prygif-job-status">Stopped</p>
+          <p className="prygif-job-note">No file was saved.</p>
+          <div className="prygif-job-actions">
             <button
               type="button"
-              className="xgif-button xgif-button-secondary"
+              className="prygif-button prygif-button-secondary"
               onClick={() => actions.onDismiss(job.id)}
             >
               Dismiss
@@ -100,19 +100,19 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
     case 'saving':
       return (
         <>
-          <div className="xgif-job-progress">
-            <p className="xgif-job-status">{progressLabel(job)}</p>
+          <div className="prygif-job-progress">
+            <p className="prygif-job-status">{progressLabel(job)}</p>
             {canCancel(job) ? (
               <button
                 type="button"
-                className="xgif-button xgif-button-secondary xgif-cancel-button"
+                className="prygif-button prygif-button-secondary prygif-cancel-button"
                 onClick={() => actions.onCancel(job.id)}
               >
                 Cancel
               </button>
             ) : null}
           </div>
-          <p className="xgif-job-note">You can close this popup. The job keeps running in the background.</p>
+          <p className="prygif-job-note">You can close this popup. The job keeps running in the background.</p>
         </>
       );
   }
@@ -120,8 +120,8 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
 
 export function JobCard({ job, actions }: JobCardProps) {
   return (
-    <section className="xgif-job" aria-live="polite" aria-label="Current job">
-      <h2 className="xgif-job-heading">Current job</h2>
+    <section className="prygif-job" aria-live="polite" aria-label="Current job">
+      <h2 className="prygif-job-heading">Current job</h2>
       <JobBody job={job} actions={actions} />
     </section>
   );

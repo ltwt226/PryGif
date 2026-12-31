@@ -15,7 +15,7 @@ interface ThemeOption {
 function ThemeIcon({ children }: { children: ReactNode }) {
   return (
     <svg
-      className="xgif-theme-icon"
+      className="prygif-theme-icon"
       viewBox="0 0 24 24"
       width="16"
       height="16"
@@ -87,13 +87,13 @@ export function ThemeToggle() {
   };
 
   return (
-    <div className="xgif-theme" role="radiogroup" aria-label="Appearance">
+    <div className="prygif-theme" role="radiogroup" aria-label="Appearance">
       {THEME_OPTIONS.map(option => {
         const selected = preference === option.id;
         return (
           <label
             key={option.id}
-            className={`xgif-theme-option${selected ? ' is-selected' : ''}`}
+            className={`prygif-theme-option${selected ? ' is-selected' : ''}`}
             title={option.label}
           >
             <input

@@ -1,4 +1,4 @@
-// Builds the E2E variant of the extension (XGIF_E2E=1) and copies the test
+// Builds the E2E variant of the extension (PRYGIF_E2E=1) and copies the test
 // bridge page into the output. The bridge is never part of a production build.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -12,7 +12,7 @@ const bridgeFiles = ['bridge.html', 'bridge.js'];
 const command = process.platform === 'win32' ? 'npm.cmd run build' : 'npm run build';
 const result = spawnSync(command, {
   cwd: root,
-  env: { ...process.env, XGIF_E2E: '1' },
+  env: { ...process.env, PRYGIF_E2E: '1' },
   stdio: 'inherit',
   shell: true,
 });

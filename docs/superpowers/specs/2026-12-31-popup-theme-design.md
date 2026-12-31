@@ -1,10 +1,10 @@
-# XGif popup theme — design
+# PryGif popup theme — design
 
 Status: **approved** (2026-12-31). Short design for a small change.
 
 ## Intent and why
 
-The XGif popup currently has only a light appearance (`--xgif-*` tokens in
+The PryGif popup currently has only a light appearance (`--prygif-*` tokens in
 `components/popup/popup.css`). The user asked for a dark theme and for the popup
 to follow the browser's theme by default until they choose another theme.
 
@@ -29,7 +29,7 @@ to follow the browser's theme by default until they choose another theme.
   changes.
 - No custom accent color picker or automatic theme by time of day.
 - No redesign of the popup layout beyond making room for the theme control.
-- No per-site theming or changes to X pages; XGif's content scripts stay
+- No per-site theming or changes to X pages; PryGif's content scripts stay
   untouched.
 - Do not change the light palette's existing appearance (other than tokens
   needed for the new control).
@@ -71,7 +71,7 @@ to "background owns persisted state" for a popup-only UI preference.
   validation, reading/writing the popup-local preference key, and applying the
   explicit override to the document root.
 - `browser` is represented by the absence of an override attribute on `<html>`;
-  `light` and `dark` set an explicit `data-xgif-theme` value.
+  `light` and `dark` set an explicit `data-prygif-theme` value.
 - The theme control lives in the header. On mount the popup reads the saved
   preference. Changing it updates the document root and saves immediately; if
   storage is unavailable the theme still changes for the current popup session.
@@ -83,10 +83,10 @@ to "background owns persisted state" for a popup-only UI preference.
   with `light-dark(lightValue, darkValue)`; `:root` sets `color-scheme: light
   dark`, so Browser mode follows Brave's `prefers-color-scheme` live without
   JavaScript.
-- Explicit `data-xgif-theme="dark"` / `"light"` rules set `color-scheme: dark` /
+- Explicit `data-prygif-theme="dark"` / `"light"` rules set `color-scheme: dark` /
   `light`, overriding the browser preference in either direction without a
   second copy of the palette. `color-scheme` also applies to native controls.
-- The dark theme remaps the existing semantic tokens (`--xgif-bg`, surface,
+- The dark theme remaps the existing semantic tokens (`--prygif-bg`, surface,
   ink, muted, lines, accent, accent-soft, warning, error, success, disabled,
   thumb, and button states). Hardcoded light-only colors in `popup.css` become
   tokens so every component is themed through the same names.

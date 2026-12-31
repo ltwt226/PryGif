@@ -3,9 +3,9 @@
 // production builds.
 (() => {
   const messages = [];
-  window.xgifBridge = {
+  window.prygifBridge = {
     send: (message) => chrome.runtime.sendMessage(message),
-    getState: async () => (await chrome.storage.local.get('xgif.state.v1'))['xgif.state.v1'],
+    getState: async () => (await chrome.storage.local.get('prygif.state.v1'))['prygif.state.v1'],
     downloadsSearch: (query) => chrome.downloads.search(query),
     messages,
   };

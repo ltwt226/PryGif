@@ -32,8 +32,8 @@ afterEach(() => {
 describe('theme preference helpers', () => {
   it('keeps the supported preference values', () => {
     expect(THEME_PREFERENCES).toEqual(['browser', 'light', 'dark']);
-    expect(THEME_STORAGE_KEY).toBe('xgif.theme.v1');
-    expect(THEME_ROOT_ATTRIBUTE).toBe('data-xgif-theme');
+    expect(THEME_STORAGE_KEY).toBe('prygif.theme.v1');
+    expect(THEME_ROOT_ATTRIBUTE).toBe('data-prygif-theme');
   });
 
   it('normalizes valid preferences and falls back to browser for anything else', () => {
@@ -121,8 +121,8 @@ describe('theme palette helpers', () => {
       'legacy-slate': 'Legacy Slate',
     });
     expect(DEFAULT_THEME_PALETTE).toBe('aubergine-neutral');
-    expect(PALETTE_STORAGE_KEY).toBe('xgif.palette.v1');
-    expect(PALETTE_ROOT_ATTRIBUTE).toBe('data-xgif-palette');
+    expect(PALETTE_STORAGE_KEY).toBe('prygif.palette.v1');
+    expect(PALETTE_ROOT_ATTRIBUTE).toBe('data-prygif-palette');
   });
 
   it('exposes OLED only in dark mode and resolves light-mode OLED to Aubergine Neutral', () => {

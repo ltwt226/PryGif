@@ -49,7 +49,7 @@ describe('background controller startup ordering', () => {
     const sendResponse = vi.fn();
     const error = { code: 'conversion-failed', message: 'Could not convert this video.' };
     const returned = controller.handleRuntimeMessage(
-      { type: 'XGIF_JOB_ERROR', jobId: 'job-1', error },
+      { type: 'PRYGIF_JOB_ERROR', jobId: 'job-1', error },
       { url: OFFSCREEN_URL },
       sendResponse,
     );
@@ -75,7 +75,7 @@ describe('background controller startup ordering', () => {
     });
 
     const sendResponse = vi.fn();
-    controller.handleRuntimeMessage({ type: 'XGIF_RECONCILE' }, { url: POPUP_URL }, sendResponse);
+    controller.handleRuntimeMessage({ type: 'PRYGIF_RECONCILE' }, { url: POPUP_URL }, sendResponse);
 
     await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ ok: true }));
     expect(onStartupError).toHaveBeenCalledTimes(1);
@@ -85,7 +85,7 @@ describe('background controller startup ordering', () => {
 
 describe('background controller sender validation', () => {
   it('accepts job notifications only from the offscreen document', () => {
-    for (const type of ['XGIF_JOB_PROGRESS', 'XGIF_JOB_RESULT', 'XGIF_JOB_ERROR']) {
+    for (const type of ['PRYGIF_JOB_PROGRESS', 'PRYGIF_JOB_RESULT', 'PRYGIF_JOB_ERROR']) {
       const { mocks, coordinator } = makeCoordinator();
       const controller = createBackgroundController(coordinator, { offscreenUrl: OFFSCREEN_URL });
       const sendResponse = vi.fn();
@@ -118,7 +118,7 @@ describe('background controller sender validation', () => {
 
     expect(
       controller.handleRuntimeMessage(
-        { type: 'XGIF_JOB_PROGRESS', jobId: 'job-1', phase: 'optimizing' },
+        { type: 'PRYGIF_JOB_PROGRESS', jobId: 'job-1', phase: 'optimizing' },
         { url: OFFSCREEN_URL },
         sendResponse,
       ),
@@ -134,7 +134,7 @@ describe('background controller sender validation', () => {
     const startResponse = vi.fn();
     controller.handleRuntimeMessage(
       {
-        type: 'XGIF_START_JOB',
+        type: 'PRYGIF_START_JOB',
         statusId: '123',
         preset: 'compact',
         media: { kind: 'video', variants: [] },
@@ -150,14 +150,14 @@ describe('background controller sender validation', () => {
     });
 
     const ignoredResponse = vi.fn();
-    expect(controller.handleRuntimeMessage({ type: 'XGIF_OFFSCREEN_RUN' }, { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
-    expect(controller.handleRuntimeMessage({ type: 'XGIF_UNKNOWN' }, { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
+    expect(controller.handleRuntimeMessage({ type: 'PRYGIF_OFFSCREEN_RUN' }, { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
+    expect(controller.handleRuntimeMessage({ type: 'PRYGIF_UNKNOWN' }, { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
     expect(controller.handleRuntimeMessage(null, { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
-    expect(controller.handleRuntimeMessage('XGIF_START_JOB', { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
+    expect(controller.handleRuntimeMessage('PRYGIF_START_JOB', { url: POPUP_URL }, ignoredResponse)).toBeUndefined();
     expect(ignoredResponse).not.toHaveBeenCalled();
   });
 
-  it('forwards XGIF_SET_SETTINGS from the popup to the coordinator', async () => {
+  it('forwards PRYGIF_SET_SETTINGS from the popup to the coordinator', async () => {
     const { mocks, coordinator } = makeCoordinator();
     const controller = createBackgroundController(coordinator, { offscreenUrl: OFFSCREEN_URL });
     const settings = {
@@ -168,7 +168,7 @@ describe('background controller sender validation', () => {
 
     expect(
       controller.handleRuntimeMessage(
-        { type: 'XGIF_SET_SETTINGS', settings },
+        { type: 'PRYGIF_SET_SETTINGS', settings },
         { url: POPUP_URL },
         sendResponse,
       ),
@@ -196,7 +196,7 @@ describe('background controller responses', () => {
     const sendResponse = vi.fn();
 
     controller.handleRuntimeMessage(
-      { type: 'XGIF_START_JOB', statusId: '123', preset: 'compact', media: {} },
+      { type: 'PRYGIF_START_JOB', statusId: '123', preset: 'compact', media: {} },
       { url: POPUP_URL },
       sendResponse,
     );
@@ -214,7 +214,7 @@ describe('background controller responses', () => {
       throw new Error('channel closed');
     });
 
-    controller.handleRuntimeMessage({ type: 'XGIF_RECONCILE' }, { url: POPUP_URL }, sendResponse);
+    controller.handleRuntimeMessage({ type: 'PRYGIF_RECONCILE' }, { url: POPUP_URL }, sendResponse);
 
     await vi.waitFor(() =>
       expect(sendResponse).toHaveBeenCalledWith({

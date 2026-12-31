@@ -12,7 +12,7 @@ import { isConversionSnapshot } from '../../lib/settings';
 import type { ConversionSnapshot, JobError, MediaItem } from '../../lib/types';
 import { runConversionJob, toJobError } from './run-job';
 
-type RunMessage = Extract<BackgroundToOffscreen, { type: 'XGIF_OFFSCREEN_RUN' }>;
+type RunMessage = Extract<BackgroundToOffscreen, { type: 'PRYGIF_OFFSCREEN_RUN' }>;
 
 type ActiveState =
   | { state: 'running'; jobId: string; phase: OffscreenPhase }
@@ -45,7 +45,7 @@ function notify(message: OffscreenToBackground): void {
 }
 
 function notifyProgress(jobId: string, phase: OffscreenPhase): void {
-  notify({ type: 'XGIF_JOB_PROGRESS', jobId, phase });
+  notify({ type: 'PRYGIF_JOB_PROGRESS', jobId, phase });
 }
 
 function setPhase(jobId: string, phase: OffscreenPhase): void {
@@ -59,14 +59,14 @@ async function runJob(jobId: string, media: MediaItem, conversion: ConversionSna
     notifyProgress(jobId, 'fetching');
     const result = await runConversionJob(media, conversion, (phase) => setPhase(jobId, phase));
     active = { state: 'result-ready', jobId, result };
-    notify({ type: 'XGIF_JOB_RESULT', jobId, result });
+    notify({ type: 'PRYGIF_JOB_RESULT', jobId, result });
   } catch (error) {
     // Retain the failure status until the background consumes it and closes
     // this document, so a restarted worker reconciling before the error
     // message is delivered applies the real reason instead of "interrupted".
     const jobError = toJobError(error);
     active = { state: 'error', jobId, error: jobError };
-    notify({ type: 'XGIF_JOB_ERROR', jobId, error: jobError });
+    notify({ type: 'PRYGIF_JOB_ERROR', jobId, error: jobError });
   }
 }
 
@@ -79,11 +79,11 @@ browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) 
   if (message === null || typeof message !== 'object') return;
   const type = (message as { type?: unknown }).type;
 
-  if (type === 'XGIF_OFFSCREEN_STATUS') {
+  if (type === 'PRYGIF_OFFSCREEN_STATUS') {
     sendResponse(currentStatus());
     return;
   }
-  if (type !== 'XGIF_OFFSCREEN_RUN') return;
+  if (type !== 'PRYGIF_OFFSCREEN_RUN') return;
 
   if (active !== null) {
     sendResponse({ ok: false, error: OFFSCREEN_BUSY_ERROR } satisfies OffscreenRunResponse);

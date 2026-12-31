@@ -9,7 +9,7 @@ import type { ConversionSettings, JobRecord, JobState, MediaItem, PresetId } fro
 afterEach(cleanup);
 
 const STATUS_ID = '2137645386617749792';
-const FILENAME = 'xgif-2026-12-31_14-05-32.gif';
+const FILENAME = 'prygif-2026-12-31_14-05-32.gif';
 const VIDEO_THUMB = 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/thumb.jpg';
 const GIF_THUMB = 'https://pbs.twimg.com/tweet_video_thumb/2/pu/img/thumb.jpg';
 
@@ -428,11 +428,11 @@ describe('PopupView media picker', () => {
 
     const firstOption = images[0]!.closest('label');
     expect(firstOption).not.toBeNull();
-    expect(firstOption!.querySelector('.xgif-thumb-placeholder')).toBeNull();
+    expect(firstOption!.querySelector('.prygif-thumb-placeholder')).toBeNull();
 
     fireEvent.error(images[0]!);
     expect(firstOption!.querySelector('img')).toBeNull();
-    expect(firstOption!.querySelector('.xgif-thumb-placeholder')).not.toBeNull();
+    expect(firstOption!.querySelector('.prygif-thumb-placeholder')).not.toBeNull();
     expect(group.querySelectorAll('img')).toHaveLength(1);
 
     fireEvent.click(within(group).getByRole('radio', { name: 'GIF · 3.5 s · 480×382' }));
@@ -454,7 +454,7 @@ describe('PopupView media picker', () => {
 
     expect(images).toHaveLength(1);
     expect(images[0]).toHaveAttribute('src', VIDEO_THUMB);
-    expect(group.querySelectorAll('.xgif-thumb-placeholder')).toHaveLength(5);
+    expect(group.querySelectorAll('.prygif-thumb-placeholder')).toHaveLength(5);
     expect(container.innerHTML).not.toContain('evil.example');
     expect(container.innerHTML).not.toContain('javascript:');
     expect(container.innerHTML).not.toContain('http://pbs.twimg.com');
@@ -608,22 +608,22 @@ describe('PopupView job card', () => {
 
   it('prefers the basename of savedName over filename', () => {
     const job = makeJob('done', {
-      savedName: 'C:\\Users\\me\\Downloads\\xgif-2026-12-31_14-05-32 (1).gif',
+      savedName: 'C:\\Users\\me\\Downloads\\prygif-2026-12-31_14-05-32 (1).gif',
       downloadId: 1,
       result: { bytes: 512 },
     });
     renderView({ job });
 
-    expect(screen.getByText('xgif-2026-12-31_14-05-32 (1).gif')).toBeInTheDocument();
+    expect(screen.getByText('prygif-2026-12-31_14-05-32 (1).gif')).toBeInTheDocument();
     expect(screen.queryByText(FILENAME)).not.toBeInTheDocument();
     expect(screen.getByText('512 B')).toBeInTheDocument();
   });
 
   it('handles forward-slash savedName paths and falls back to filename when empty', () => {
     const { unmount } = renderView({
-      job: makeJob('done', { savedName: 'downloads/sub/xgif-renamed.gif', downloadId: 1, result: { bytes: 574_667 } }),
+      job: makeJob('done', { savedName: 'downloads/sub/prygif-renamed.gif', downloadId: 1, result: { bytes: 574_667 } }),
     });
-    expect(screen.getByText('xgif-renamed.gif')).toBeInTheDocument();
+    expect(screen.getByText('prygif-renamed.gif')).toBeInTheDocument();
     expect(screen.getByText('561.2 KB')).toBeInTheDocument();
 
     unmount();
@@ -633,9 +633,9 @@ describe('PopupView job card', () => {
   });
 
   it('omits Show in folder without a download id and shows a dash without a size', () => {
-    renderView({ job: makeJob('done', { savedName: 'xgif-saved.gif' }) });
+    renderView({ job: makeJob('done', { savedName: 'prygif-saved.gif' }) });
 
-    expect(screen.getByText('xgif-saved.gif')).toBeInTheDocument();
+    expect(screen.getByText('prygif-saved.gif')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show in folder' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();

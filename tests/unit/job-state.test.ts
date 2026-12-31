@@ -68,14 +68,14 @@ function jobAt(state: JobState, overrides: Partial<JobRecord> = {}): JobRecord {
     state,
     createdAt: 1_000,
     updatedAt: 1_000,
-    filename: 'xgif-2026-12-31_14-05-32.gif',
+    filename: 'prygif-2026-12-31_14-05-32.gif',
     ...overrides,
   };
 }
 
 describe('constants and default state', () => {
   it('exposes the storage key and terminal job cap', () => {
-    expect(STATE_STORAGE_KEY).toBe('xgif.state.v1');
+    expect(STATE_STORAGE_KEY).toBe('prygif.state.v1');
     expect(MAX_TERMINAL_JOBS).toBe(1);
   });
 
@@ -127,7 +127,7 @@ describe('normalizeState', () => {
       startedAt: 1_000,
       finishedAt: 2_000,
       downloadId: 77,
-      savedName: 'xgif-2026-12-31_14-05-32.gif',
+      savedName: 'prygif-2026-12-31_14-05-32.gif',
       result: {
         bytes: 574667,
         outputWidth: 480,
@@ -331,7 +331,7 @@ describe('createJobRecord', () => {
       preset: 'compact',
       conversion,
       media: MEDIA,
-      filename: 'xgif-2026-12-31_14-05-32.gif',
+      filename: 'prygif-2026-12-31_14-05-32.gif',
       now,
     });
     expect(created).toEqual({
@@ -344,7 +344,7 @@ describe('createJobRecord', () => {
       state: 'queued',
       createdAt: now,
       updatedAt: now,
-      filename: 'xgif-2026-12-31_14-05-32.gif',
+      filename: 'prygif-2026-12-31_14-05-32.gif',
     });
     expect(created.conversion).toEqual(conversion);
     expect(created.conversion).not.toBe(conversion);
@@ -453,7 +453,7 @@ describe('persisted storage', () => {
         jobAt('done', {
           id: 'job-2',
           finishedAt: 2_000,
-          savedName: 'xgif-2026-12-31_14-05-32.gif',
+          savedName: 'prygif-2026-12-31_14-05-32.gif',
           result: { bytes: 1234 },
         }),
       ],

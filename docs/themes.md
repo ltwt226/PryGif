@@ -6,20 +6,20 @@
 
 ## How themes work
 
-- A theme is one complete set of the 25 `--xgif-*` tokens declared as
+- A theme is one complete set of the 25 `--prygif-*` tokens declared as
   `light-dark(light, dark)` pairs in `entrypoints/popup/style.css`.
-  - `:root, [data-xgif-palette='aubergine-neutral']` — Aubergine Neutral (default)
-  - `[data-xgif-palette='oled']` — OLED
-  - `[data-xgif-palette='legacy-slate']` — Legacy Slate
+  - `:root, [data-prygif-palette='aubergine-neutral']` — Aubergine Neutral (default)
+  - `[data-prygif-palette='oled']` — OLED
+  - `[data-prygif-palette='legacy-slate']` — Legacy Slate
 - The **Browser / Light / Dark** control in the popup header chooses the
   *Appearance mode* (it sets `color-scheme`; Browser follows Brave via
   `prefers-color-scheme`). The **Theme** radios in Settings choose the palette.
   The two are independent except that OLED is only offered in dark mode.
 - **Default: Aubergine Neutral in both modes.** The palette preference is one
-  shared value stored in popup-local Web Storage under `xgif.palette.v1`; only
+  shared value stored in popup-local Web Storage under `prygif.palette.v1`; only
   non-default palettes (`oled`, `legacy-slate`) are stored. Missing, invalid, or
   retired values (including the old `aubergine` ID) resolve to
-  `aubergine-neutral`. `data-xgif-palette` is always set on the root after boot
+  `aubergine-neutral`. `data-prygif-palette` is always set on the root after boot
   and initialization, including for the default, and `theme-boot.js` applies the
   stored mode/palette before first paint.
 - **OLED is dark-only.** It appears in Theme only when the effective mode is
@@ -35,10 +35,10 @@
   v0.4.0 and replaced by OLED. Aubergine Neutral's dark background is `#0b0b0c`
   and its light palette is the same violet-tinted paper it has always had.
 - Each palette's swatch preview is a nested element with its own
-  `data-xgif-palette`, so it renders that palette's real tokens in the current
+  `data-prygif-palette`, so it renders that palette's real tokens in the current
   mode even while another palette is active.
 - Entries below are dark-first; each includes the light companion. Theme IDs
-  are stable kebab-case names used by `xgif.palette.v1` and the
+  are stable kebab-case names used by `prygif.palette.v1` and the
   `THEME_PALETTES`/`THEME_PALETTE_LABELS` constants in `lib/theme.ts`.
 
 ### Contrast and validation rules
@@ -61,31 +61,31 @@ theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow)
 
 | Token | What it styles |
 |---|---|
-| `--xgif-bg` | Popup base background, behind cards and the header |
-| `--xgif-surface` | Cards, option rows, theme-switch container, job cards |
-| `--xgif-ink` | Primary text |
-| `--xgif-muted` | Secondary text, hints, version, badge, inactive theme icons |
-| `--xgif-line` | Dividers and regular card/option borders |
-| `--xgif-line-strong` | Badge border, secondary button border; dark-mode strong borders are contrast-guarded |
-| `--xgif-accent` | Selected option border/bar, radio accent, focus rings |
-| `--xgif-accent-soft` | Selected option background fill |
-| `--xgif-warning-bg` | Long-clip warning panel fill |
-| `--xgif-warning-line` | Long-clip warning panel border/left bar |
-| `--xgif-warning-ink` | Long-clip warning text |
-| `--xgif-error-ink` | Error message and failed-job status text |
-| `--xgif-error-bg` | Error panel fill |
-| `--xgif-error-line` | Error panel border |
-| `--xgif-success-ink` | “Saved to Downloads” status text |
-| `--xgif-disabled-bg` | Disabled primary button fill |
-| `--xgif-disabled-ink` | Disabled primary button text |
-| `--xgif-primary-bg` | Primary Grab button fill (inverse of the neutral ink/bg) |
-| `--xgif-primary-ink` | Primary Grab button text |
-| `--xgif-primary-hover-bg` | Primary button hover fill |
-| `--xgif-primary-active-bg` | Primary button active fill |
-| `--xgif-secondary-hover-bg` | Secondary button hover and unselected theme-option hover fill |
-| `--xgif-thumb-bg` | Media thumbnail placeholder base |
-| `--xgif-thumb-top` | Thumbnail placeholder gradient start |
-| `--xgif-thumb-bottom` | Thumbnail placeholder gradient end |
+| `--prygif-bg` | Popup base background, behind cards and the header |
+| `--prygif-surface` | Cards, option rows, theme-switch container, job cards |
+| `--prygif-ink` | Primary text |
+| `--prygif-muted` | Secondary text, hints, version, badge, inactive theme icons |
+| `--prygif-line` | Dividers and regular card/option borders |
+| `--prygif-line-strong` | Badge border, secondary button border; dark-mode strong borders are contrast-guarded |
+| `--prygif-accent` | Selected option border/bar, radio accent, focus rings |
+| `--prygif-accent-soft` | Selected option background fill |
+| `--prygif-warning-bg` | Long-clip warning panel fill |
+| `--prygif-warning-line` | Long-clip warning panel border/left bar |
+| `--prygif-warning-ink` | Long-clip warning text |
+| `--prygif-error-ink` | Error message and failed-job status text |
+| `--prygif-error-bg` | Error panel fill |
+| `--prygif-error-line` | Error panel border |
+| `--prygif-success-ink` | “Saved to Downloads” status text |
+| `--prygif-disabled-bg` | Disabled primary button fill |
+| `--prygif-disabled-ink` | Disabled primary button text |
+| `--prygif-primary-bg` | Primary Grab button fill (inverse of the neutral ink/bg) |
+| `--prygif-primary-ink` | Primary Grab button text |
+| `--prygif-primary-hover-bg` | Primary button hover fill |
+| `--prygif-primary-active-bg` | Primary button active fill |
+| `--prygif-secondary-hover-bg` | Secondary button hover and unselected theme-option hover fill |
+| `--prygif-thumb-bg` | Media thumbnail placeholder base |
+| `--prygif-thumb-top` | Thumbnail placeholder gradient start |
+| `--prygif-thumb-bottom` | Thumbnail placeholder gradient end |
 
 ## Quick comparison (dark mode)
 
@@ -110,31 +110,31 @@ theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow)
 
 ```css
 /* Theme: oled — dark-only; light column mirrors Aubergine Neutral for fallback */
---xgif-bg: light-dark(#f6f3fa, #000000);
---xgif-surface: light-dark(#ffffff, #0d0b12);
---xgif-ink: light-dark(#1a1524, #ece8f5);
---xgif-muted: light-dark(#5d5470, #a79fb9);
---xgif-line: light-dark(#ded7ea, #2f283c);
---xgif-line-strong: light-dark(#b9afcf, #6a5d83);
---xgif-accent: light-dark(#74358f, #a67cc0);
---xgif-accent-soft: light-dark(#f1e8f8, #241732);
---xgif-warning-bg: light-dark(#fbe9f3, #2e172a);
---xgif-warning-line: light-dark(#b85e99, #b2639a);
---xgif-warning-ink: light-dark(#5a2148, #f3c8e3);
---xgif-error-ink: light-dark(#a1261b, #ffb4ab);
---xgif-error-bg: light-dark(#fdecea, #351c1c);
---xgif-error-line: light-dark(#e3a29a, #97483f);
---xgif-success-ink: light-dark(#0a6b38, #6fdc9d);
---xgif-disabled-bg: light-dark(#e3dced, #1b1723);
---xgif-disabled-ink: light-dark(#5d5470, #958da7);
---xgif-primary-bg: light-dark(#1a1524, #ece8f5);
---xgif-primary-ink: light-dark(#ffffff, #000000);
---xgif-primary-hover-bg: light-dark(#2b2239, #d5cfe2);
---xgif-primary-active-bg: light-dark(#100b18, #beb7ce);
---xgif-secondary-hover-bg: light-dark(#efebf5, #15121c);
---xgif-thumb-bg: light-dark(#e6e0ef, #14111b);
---xgif-thumb-top: light-dark(#ede8f4, #191521);
---xgif-thumb-bottom: light-dark(#ddd6e8, #0f0d15);
+--prygif-bg: light-dark(#f6f3fa, #000000);
+--prygif-surface: light-dark(#ffffff, #0d0b12);
+--prygif-ink: light-dark(#1a1524, #ece8f5);
+--prygif-muted: light-dark(#5d5470, #a79fb9);
+--prygif-line: light-dark(#ded7ea, #2f283c);
+--prygif-line-strong: light-dark(#b9afcf, #6a5d83);
+--prygif-accent: light-dark(#74358f, #a67cc0);
+--prygif-accent-soft: light-dark(#f1e8f8, #241732);
+--prygif-warning-bg: light-dark(#fbe9f3, #2e172a);
+--prygif-warning-line: light-dark(#b85e99, #b2639a);
+--prygif-warning-ink: light-dark(#5a2148, #f3c8e3);
+--prygif-error-ink: light-dark(#a1261b, #ffb4ab);
+--prygif-error-bg: light-dark(#fdecea, #351c1c);
+--prygif-error-line: light-dark(#e3a29a, #97483f);
+--prygif-success-ink: light-dark(#0a6b38, #6fdc9d);
+--prygif-disabled-bg: light-dark(#e3dced, #1b1723);
+--prygif-disabled-ink: light-dark(#5d5470, #958da7);
+--prygif-primary-bg: light-dark(#1a1524, #ece8f5);
+--prygif-primary-ink: light-dark(#ffffff, #000000);
+--prygif-primary-hover-bg: light-dark(#2b2239, #d5cfe2);
+--prygif-primary-active-bg: light-dark(#100b18, #beb7ce);
+--prygif-secondary-hover-bg: light-dark(#efebf5, #15121c);
+--prygif-thumb-bg: light-dark(#e6e0ef, #14111b);
+--prygif-thumb-top: light-dark(#ede8f4, #191521);
+--prygif-thumb-bottom: light-dark(#ddd6e8, #0f0d15);
 ```
 
 ### Verified metrics
@@ -159,31 +159,31 @@ theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow)
 
 ```css
 /* Theme: aubergine-neutral — default palette for both modes */
---xgif-bg: light-dark(#f6f3fa, #0b0b0c);
---xgif-surface: light-dark(#ffffff, #181420);
---xgif-ink: light-dark(#1a1524, #ece8f5);
---xgif-muted: light-dark(#5d5470, #a79fb9);
---xgif-line: light-dark(#ded7ea, #2f283c);
---xgif-line-strong: light-dark(#b9afcf, #6a5d83);
---xgif-accent: light-dark(#74358f, #a67cc0);
---xgif-accent-soft: light-dark(#f1e8f8, #2a1d3a);
---xgif-warning-bg: light-dark(#fbe9f3, #2e172a);
---xgif-warning-line: light-dark(#b85e99, #b2639a);
---xgif-warning-ink: light-dark(#5a2148, #f3c8e3);
---xgif-error-ink: light-dark(#a1261b, #ffb4ab);
---xgif-error-bg: light-dark(#fdecea, #351c1c);
---xgif-error-line: light-dark(#e3a29a, #97483f);
---xgif-success-ink: light-dark(#0a6b38, #6fdc9d);
---xgif-disabled-bg: light-dark(#e3dced, #241f2f);
---xgif-disabled-ink: light-dark(#5d5470, #958da7);
---xgif-primary-bg: light-dark(#1a1524, #ece8f5);
---xgif-primary-ink: light-dark(#ffffff, #100d16);
---xgif-primary-hover-bg: light-dark(#2b2239, #d5cfe2);
---xgif-primary-active-bg: light-dark(#100b18, #beb7ce);
---xgif-secondary-hover-bg: light-dark(#efebf5, #211c2b);
---xgif-thumb-bg: light-dark(#e6e0ef, #241e30);
---xgif-thumb-top: light-dark(#ede8f4, #2b2438);
---xgif-thumb-bottom: light-dark(#ddd6e8, #1f1929);
+--prygif-bg: light-dark(#f6f3fa, #0b0b0c);
+--prygif-surface: light-dark(#ffffff, #181420);
+--prygif-ink: light-dark(#1a1524, #ece8f5);
+--prygif-muted: light-dark(#5d5470, #a79fb9);
+--prygif-line: light-dark(#ded7ea, #2f283c);
+--prygif-line-strong: light-dark(#b9afcf, #6a5d83);
+--prygif-accent: light-dark(#74358f, #a67cc0);
+--prygif-accent-soft: light-dark(#f1e8f8, #2a1d3a);
+--prygif-warning-bg: light-dark(#fbe9f3, #2e172a);
+--prygif-warning-line: light-dark(#b85e99, #b2639a);
+--prygif-warning-ink: light-dark(#5a2148, #f3c8e3);
+--prygif-error-ink: light-dark(#a1261b, #ffb4ab);
+--prygif-error-bg: light-dark(#fdecea, #351c1c);
+--prygif-error-line: light-dark(#e3a29a, #97483f);
+--prygif-success-ink: light-dark(#0a6b38, #6fdc9d);
+--prygif-disabled-bg: light-dark(#e3dced, #241f2f);
+--prygif-disabled-ink: light-dark(#5d5470, #958da7);
+--prygif-primary-bg: light-dark(#1a1524, #ece8f5);
+--prygif-primary-ink: light-dark(#ffffff, #100d16);
+--prygif-primary-hover-bg: light-dark(#2b2239, #d5cfe2);
+--prygif-primary-active-bg: light-dark(#100b18, #beb7ce);
+--prygif-secondary-hover-bg: light-dark(#efebf5, #211c2b);
+--prygif-thumb-bg: light-dark(#e6e0ef, #241e30);
+--prygif-thumb-top: light-dark(#ede8f4, #2b2438);
+--prygif-thumb-bottom: light-dark(#ddd6e8, #1f1929);
 ```
 
 ### Verified metrics
@@ -209,38 +209,38 @@ theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow)
 
 ```css
 /* Theme: legacy-slate — original v0.2.0 palette (blue accent restored in v0.3.1) */
---xgif-bg: light-dark(#f6f7f8, #0f1419);
---xgif-surface: light-dark(#ffffff, #171e25);
---xgif-ink: light-dark(#0f1419, #e8eef3);
---xgif-muted: light-dark(#536471, #a2b0bc);
---xgif-line: light-dark(#d5dde2, #2f3b46);
---xgif-line-strong: light-dark(#b9c4cc, #5a6c7c);
---xgif-accent: light-dark(#0b63ce, #6cb6ff);
---xgif-accent-soft: light-dark(#e8f1fd, #15283d);
---xgif-warning-bg: light-dark(#fff6db, #30260f);
---xgif-warning-line: light-dark(#d99a00, #c08a22);
---xgif-warning-ink: light-dark(#5c3d00, #ffd88a);
---xgif-error-ink: light-dark(#a1261b, #ffb4ab);
---xgif-error-bg: light-dark(#fdecea, #351c1a);
---xgif-error-line: light-dark(#e3a29a, #9a4a40);
---xgif-success-ink: light-dark(#0a6b38, #6fdc9d);
---xgif-disabled-bg: light-dark(#dde3e7, #252e37);
---xgif-disabled-ink: light-dark(#536471, #9aa8b5);
---xgif-primary-bg: light-dark(#0f1419, #e8eef3);
---xgif-primary-ink: light-dark(#ffffff, #0f1419);
---xgif-primary-hover-bg: light-dark(#232c35, #d3dde6);
---xgif-primary-active-bg: light-dark(#000000, #bcc9d4);
---xgif-secondary-hover-bg: light-dark(#eef1f3, #212c36);
---xgif-thumb-bg: light-dark(#e3e8ec, #232e38);
---xgif-thumb-top: light-dark(#e8ecef, #2a343d);
---xgif-thumb-bottom: light-dark(#dbe1e6, #222b33);
+--prygif-bg: light-dark(#f6f7f8, #0f1419);
+--prygif-surface: light-dark(#ffffff, #171e25);
+--prygif-ink: light-dark(#0f1419, #e8eef3);
+--prygif-muted: light-dark(#536471, #a2b0bc);
+--prygif-line: light-dark(#d5dde2, #2f3b46);
+--prygif-line-strong: light-dark(#b9c4cc, #5a6c7c);
+--prygif-accent: light-dark(#0b63ce, #6cb6ff);
+--prygif-accent-soft: light-dark(#e8f1fd, #15283d);
+--prygif-warning-bg: light-dark(#fff6db, #30260f);
+--prygif-warning-line: light-dark(#d99a00, #c08a22);
+--prygif-warning-ink: light-dark(#5c3d00, #ffd88a);
+--prygif-error-ink: light-dark(#a1261b, #ffb4ab);
+--prygif-error-bg: light-dark(#fdecea, #351c1a);
+--prygif-error-line: light-dark(#e3a29a, #9a4a40);
+--prygif-success-ink: light-dark(#0a6b38, #6fdc9d);
+--prygif-disabled-bg: light-dark(#dde3e7, #252e37);
+--prygif-disabled-ink: light-dark(#536471, #9aa8b5);
+--prygif-primary-bg: light-dark(#0f1419, #e8eef3);
+--prygif-primary-ink: light-dark(#ffffff, #0f1419);
+--prygif-primary-hover-bg: light-dark(#232c35, #d3dde6);
+--prygif-primary-active-bg: light-dark(#000000, #bcc9d4);
+--prygif-secondary-hover-bg: light-dark(#eef1f3, #212c36);
+--prygif-thumb-bg: light-dark(#e3e8ec, #232e38);
+--prygif-thumb-top: light-dark(#e8ecef, #2a343d);
+--prygif-thumb-bottom: light-dark(#dbe1e6, #222b33);
 ```
 
 ### History and metrics
 
 - **v0.2.0 (first popup theme):** this exact palette, including the blue accent
-  `--xgif-accent: light-dark(#0b63ce, #6cb6ff)` and
-  `--xgif-accent-soft: light-dark(#e8f1fd, #15283d)`.
+  `--prygif-accent: light-dark(#0b63ce, #6cb6ff)` and
+  `--prygif-accent-soft: light-dark(#e8f1fd, #15283d)`.
 - **v0.2.1:** swapped only those two accent tokens to orchid-plum
   (`#872e78` / `#e39cd3` and `#faebf6` / `#351d30`). That orchid version was the
   last pre-overhaul look and was catalogued as Legacy Slate through v0.3.0.
@@ -271,7 +271,7 @@ Keep these rules when touching palettes or adding another one:
    - **light** → Aubergine Neutral, Legacy Slate
    OLED is never rendered in light mode. Browser mode updates the list live from
    `prefers-color-scheme`; switching the header Appearance control updates it via
-   the root `data-xgif-theme` attribute.
+   the root `data-prygif-theme` attribute.
 3. There is one shared palette preference. `lib/theme.ts` exposes
    `themePalettesForMode` and `resolveThemePaletteForMode`: light-mode OLED
    resolves to `aubergine-neutral`, while Neutral and Legacy Slate apply in both
@@ -280,11 +280,11 @@ Keep these rules when touching palettes or adding another one:
 4. Give each theme a stable ID and a complete light/dark pair for all 25 tokens;
    do not leave missing tokens to silently fall back to another theme. Preview
    swatches work because each palette block is selected by
-   `[data-xgif-palette='<id>']` and can be applied to a nested element. OLED's
+   `[data-prygif-palette='<id>']` and can be applied to a nested element. OLED's
    light column mirrors Aubergine Neutral so light fallback works in CSS alone.
-5. `data-xgif-palette` is always set after boot/init, including for the default
+5. `data-prygif-palette` is always set after boot/init, including for the default
    `aubergine-neutral`; only non-default palettes are stored in
-   `xgif.palette.v1`. `public/theme-boot.js` duplicates the keys/attributes and
+   `prygif.palette.v1`. `public/theme-boot.js` duplicates the keys/attributes and
    default fallback on purpose; `tests/unit/theme.test.ts` executes it against
    the TypeScript constants.
 6. `tests/unit/theme-palette.test.ts` parses every palette block and enforces

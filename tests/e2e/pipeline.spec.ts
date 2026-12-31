@@ -26,7 +26,7 @@ interface BridgeMessage {
   error?: BridgeError;
 }
 
-interface XgifBridge {
+interface PrygifBridge {
   send(message: unknown): Promise<unknown>;
   getState(): Promise<unknown>;
   downloadsSearch(query: Record<string, unknown>): Promise<unknown>;
@@ -35,7 +35,7 @@ interface XgifBridge {
 
 declare global {
   interface Window {
-    xgifBridge: XgifBridge;
+    prygifBridge: PrygifBridge;
   }
 }
 
@@ -119,22 +119,22 @@ function requireE2eBuild(): void {
 
 async function bridgeSend<T>(page: Page, message: unknown): Promise<T> {
   return (await page.evaluate(async (payload) => {
-    return await window.xgifBridge.send(payload);
+    return await window.prygifBridge.send(payload);
   }, message)) as T;
 }
 
 async function readMessages(page: Page): Promise<BridgeMessage[]> {
-  return await page.evaluate(() => window.xgifBridge.messages.slice());
+  return await page.evaluate(() => window.prygifBridge.messages.slice());
 }
 
 async function readStatusAndMessages(
   page: Page,
 ): Promise<{ status: OffscreenStatus; messages: BridgeMessage[] }> {
   return await page.evaluate(async () => {
-    const status = (await window.xgifBridge.send({
-      type: 'XGIF_OFFSCREEN_STATUS',
+    const status = (await window.prygifBridge.send({
+      type: 'PRYGIF_OFFSCREEN_STATUS',
     })) as OffscreenStatus;
-    return { status, messages: window.xgifBridge.messages.slice() };
+    return { status, messages: window.prygifBridge.messages.slice() };
   });
 }
 
@@ -151,7 +151,7 @@ async function closeOffscreen(page: Page): Promise<void> {
 async function openBridge(context: Awaited<ReturnType<typeof launchWithExtension>>['context'], extensionId: string): Promise<Page> {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/bridge.html`);
-  await page.waitForFunction(() => typeof window.xgifBridge?.send === 'function');
+  await page.waitForFunction(() => typeof window.prygifBridge?.send === 'function');
   return page;
 }
 
@@ -160,14 +160,14 @@ async function waitForOffscreenReady(page: Page): Promise<void> {
   let lastError = '';
   while (Date.now() < deadline) {
     try {
-      const status = await bridgeSend<OffscreenStatus>(page, { type: 'XGIF_OFFSCREEN_STATUS' });
+      const status = await bridgeSend<OffscreenStatus>(page, { type: 'PRYGIF_OFFSCREEN_STATUS' });
       if (status && typeof status === 'object' && status.state === 'idle') return;
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
     }
     await delay(100);
   }
-  throw new Error(`Offscreen document did not answer XGIF_OFFSCREEN_STATUS: ${lastError}`);
+  throw new Error(`Offscreen document did not answer PRYGIF_OFFSCREEN_STATUS: ${lastError}`);
 }
 
 async function createOffscreenDocument(page: Page): Promise<void> {
@@ -205,7 +205,7 @@ async function sendRun(
   videoUrl: string,
 ): Promise<OffscreenRunResponse> {
   return await bridgeSend<OffscreenRunResponse>(page, {
-    type: 'XGIF_OFFSCREEN_RUN',
+    type: 'PRYGIF_OFFSCREEN_RUN',
     jobId,
     conversion,
     media: {
@@ -241,16 +241,16 @@ async function waitForJobSettlement(
       sawResultReady = true;
     }
     const error = snapshot.messages.find(
-      (message) => message.type === 'XGIF_JOB_ERROR' && message.jobId === jobId,
+      (message) => message.type === 'PRYGIF_JOB_ERROR' && message.jobId === jobId,
     );
     const resultMessage = snapshot.messages.find(
-      (message) => message.type === 'XGIF_JOB_RESULT' && message.jobId === jobId,
+      (message) => message.type === 'PRYGIF_JOB_RESULT' && message.jobId === jobId,
     );
     if (error || sawResultReady || resultMessage) {
       // Re-read so the returned status reflects the state after the message.
       const final = await readStatusAndMessages(page);
       const finalError = final.messages.find(
-        (message) => message.type === 'XGIF_JOB_ERROR' && message.jobId === jobId,
+        (message) => message.type === 'PRYGIF_JOB_ERROR' && message.jobId === jobId,
       );
       return {
         status: final.status,
@@ -301,18 +301,18 @@ test('converts a local MP4 into an optimized looping GIF with an explicit conver
       .poll(
         async () =>
           (await readMessages(page)).some(
-            (message) => message.type === 'XGIF_JOB_RESULT' && message.jobId === jobId,
+            (message) => message.type === 'PRYGIF_JOB_RESULT' && message.jobId === jobId,
           ),
         { timeout: 5_000 },
       )
       .toBe(true);
     const messages = await readMessages(page);
     const phases = messages
-      .filter((message) => message.type === 'XGIF_JOB_PROGRESS' && message.jobId === jobId)
+      .filter((message) => message.type === 'PRYGIF_JOB_PROGRESS' && message.jobId === jobId)
       .map((message) => message.phase);
     expect(phases).toEqual(['fetching', 'converting', 'optimizing']);
     const resultMessage = messages.find(
-      (message) => message.type === 'XGIF_JOB_RESULT' && message.jobId === jobId,
+      (message) => message.type === 'PRYGIF_JOB_RESULT' && message.jobId === jobId,
     );
     expect(resultMessage?.result).toEqual(result);
 
@@ -360,7 +360,7 @@ test('retains an offscreen error for reconcile and runs cleanly on a fresh docum
 
     const settlement = await waitForJobSettlement(page, jobId, 30_000);
     expect(settlement.error).toBeDefined();
-    expect(settlement.error?.type).toBe('XGIF_JOB_ERROR');
+    expect(settlement.error?.type).toBe('PRYGIF_JOB_ERROR');
     expect(typeof settlement.error?.error?.code).toBe('string');
     expect((settlement.error?.error?.code as string).length).toBeGreaterThan(0);
     expect(typeof settlement.error?.error?.message).toBe('string');
@@ -368,7 +368,7 @@ test('retains an offscreen error for reconcile and runs cleanly on a fresh docum
     expect(settlement.sawResultReady).toBe(false);
     expect(
       settlement.messages.some(
-        (message) => message.type === 'XGIF_JOB_RESULT' && message.jobId === jobId,
+        (message) => message.type === 'PRYGIF_JOB_RESULT' && message.jobId === jobId,
       ),
     ).toBe(false);
     // The document retains the real failure until the background consumes it

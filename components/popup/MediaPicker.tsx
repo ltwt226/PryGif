@@ -44,12 +44,12 @@ function MediaThumbnail({ url }: { url: string | null }) {
   const [failed, setFailed] = useState(false);
 
   if (url === null || failed) {
-    return <span className="xgif-thumb xgif-thumb-placeholder" aria-hidden="true" />;
+    return <span className="prygif-thumb prygif-thumb-placeholder" aria-hidden="true" />;
   }
 
   return (
     <img
-      className="xgif-thumb"
+      className="prygif-thumb"
       src={url}
       alt=""
       referrerPolicy="no-referrer"
@@ -65,34 +65,34 @@ export function MediaPicker({ media, selectedIndex, onSelect }: MediaPickerProps
   if (media.length === 1) {
     const variantSummary = describeBestVariant(first);
     return (
-      <div className="xgif-media">
-        <p className="xgif-section-label">Found 1 video/GIF item</p>
-        <div className="xgif-media-summary">
-          <p className="xgif-media-title">{describeMediaItem(first)}</p>
-          {variantSummary !== null ? <p className="xgif-media-meta">{variantSummary}</p> : null}
+      <div className="prygif-media">
+        <p className="prygif-section-label">Found 1 video/GIF item</p>
+        <div className="prygif-media-summary">
+          <p className="prygif-media-title">{describeMediaItem(first)}</p>
+          {variantSummary !== null ? <p className="prygif-media-meta">{variantSummary}</p> : null}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="xgif-media">
-      <p className="xgif-section-label">Found {media.length} video/GIF items</p>
-      <div className="xgif-media-options" role="radiogroup" aria-label="Media">
+    <div className="prygif-media">
+      <p className="prygif-section-label">Found {media.length} video/GIF items</p>
+      <div className="prygif-media-options" role="radiogroup" aria-label="Media">
         {media.map((item, index) => {
           const selected = index === selectedIndex;
           const thumbnailUrl = allowedThumbnailUrl(item);
           return (
-            <label key={`${index}-${item.id ?? ''}`} className={`xgif-option${selected ? ' is-selected' : ''}`}>
+            <label key={`${index}-${item.id ?? ''}`} className={`prygif-option${selected ? ' is-selected' : ''}`}>
               <input
                 type="radio"
-                name="xgif-media-choice"
+                name="prygif-media-choice"
                 value={index}
                 checked={selected}
                 onChange={() => onSelect(index)}
               />
               <MediaThumbnail key={thumbnailUrl ?? 'placeholder'} url={thumbnailUrl} />
-              <span className="xgif-media-label">{describeMediaItem(item)}</span>
+              <span className="prygif-media-label">{describeMediaItem(item)}</span>
             </label>
           );
         })}

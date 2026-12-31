@@ -127,7 +127,7 @@ describe('extraction relay defaults', () => {
   it('uses the agreed protocol constants', () => {
     expect(EXTRACT_WAIT_MS).toBe(5000);
     expect(HOOK_PING_TIMEOUT_MS).toBe(500);
-    expect(HOOK_CHANNEL).toBe('xgif-page-hook');
+    expect(HOOK_CHANNEL).toBe('prygif-page-hook');
   });
 });
 

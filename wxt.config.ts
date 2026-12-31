@@ -1,12 +1,12 @@
 import { defineConfig } from 'wxt';
 
-const e2e = process.env.XGIF_E2E === '1';
+const e2e = process.env.PRYGIF_E2E === '1';
 
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   // WXT 0.21 requires `vite` to be a function of the build env.
   vite: () => ({
-    define: { __XGIF_E2E__: JSON.stringify(e2e) },
+    define: { __PRYGIF_E2E__: JSON.stringify(e2e) },
   }),
   manifest: {
     name: 'PryGif',

@@ -27,7 +27,7 @@ const CUSTOM_SETTINGS: ConversionSettings = {
 
 describe('conversion settings defaults and constants', () => {
   it('keeps the documented storage key, ranges, options, and defaults', () => {
-    expect(SETTINGS_STORAGE_KEY).toBe('xgif.settings.v1');
+    expect(SETTINGS_STORAGE_KEY).toBe('prygif.settings.v1');
     expect([LOSSY_MIN, LOSSY_MAX, DEFAULT_LOSSY]).toEqual([15, 30, 30]);
     expect(FPS_CAP_VALUES).toEqual([30, 24, 20, 15, 12, 10, 8]);
     expect(DEFAULT_SETTINGS).toEqual({

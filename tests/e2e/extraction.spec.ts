@@ -199,7 +199,7 @@ function queryFromWorker(serviceWorker: Worker, statusId: string): Promise<Extra
     if (!tab || tab.id === undefined) {
       throw new Error('No x.com tab found for extraction query');
     }
-    return chrome.tabs.sendMessage(tab.id, { type: 'XGIF_EXTRACT', statusId: id });
+    return chrome.tabs.sendMessage(tab.id, { type: 'PRYGIF_EXTRACT', statusId: id });
   }, statusId) as Promise<ExtractResponse>;
 }
 

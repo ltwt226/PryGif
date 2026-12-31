@@ -20,7 +20,7 @@ import type {
 
 // Local-time date so the generated filename is identical in every timezone.
 const FIXED_NOW = new Date(2026, 11, 31, 14, 5, 32).getTime();
-const FIXED_FILENAME = 'xgif-2026-12-31_14-05-32.gif';
+const FIXED_FILENAME = 'prygif-2026-12-31_14-05-32.gif';
 
 const MEDIA: MediaItem = {
   id: 'media-1',
@@ -59,7 +59,7 @@ const GIF_MEDIA: MediaItem = {
 };
 
 const RESULT: PipelineResult = {
-  blobUrl: 'blob:chrome-extension://xgif/result-1',
+  blobUrl: 'blob:chrome-extension://prygif/result-1',
   bytes: 574_667,
   rawGifBytes: 900_000,
   outputWidth: 480,
@@ -142,7 +142,7 @@ function createHarness(initial: PersistedState = createDefaultState()) {
     runOffscreen: vi.fn(async (_job: JobRecord): Promise<OffscreenRunResponse> => ({ ok: true })),
     startDownload: vi.fn(async (_blobUrl: string, _filename: string): Promise<number> => 77),
     waitForDownload: vi.fn(
-      async (_downloadId: number): Promise<{ savedName?: string }> => ({ savedName: 'xgif-x.gif' }),
+      async (_downloadId: number): Promise<{ savedName?: string }> => ({ savedName: 'prygif-x.gif' }),
     ),
     showDownload: vi.fn(async (_downloadId: number) => {}),
     setBadge: vi.fn(async (_state: BadgeState) => {}),
@@ -208,7 +208,7 @@ describe('startJob', () => {
       startedAt: FIXED_NOW,
       filename: FIXED_FILENAME,
     });
-    expect(response.job.filename).toMatch(/^xgif-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.gif$/);
+    expect(response.job.filename).toMatch(/^prygif-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.gif$/);
     expect(response.job).not.toHaveProperty('finishedAt');
     expect(response.job).not.toHaveProperty('downloadId');
 
@@ -670,7 +670,7 @@ describe('handleResult', () => {
     });
     h.mocks.waitForDownload.mockImplementation(async (_downloadId: number) => {
       atWait = structuredClone(h.lastSaved());
-      return { savedName: 'xgif-x.gif' };
+      return { savedName: 'prygif-x.gif' };
     });
 
     await h.coordinator.handleResult('job-1', RESULT);
@@ -701,7 +701,7 @@ describe('handleResult', () => {
       id: 'job-1',
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
       result: RESULT_METADATA,
       createdAt: 1_000,
       startedAt: 1_500,
@@ -760,13 +760,13 @@ describe('handleResult', () => {
     expect(h.saved).toHaveLength(savesBeforeDuplicate);
     expect(h.stored.jobs[0]?.state).toBe('saving');
 
-    wait.resolve({ savedName: 'xgif-x.gif' });
+    wait.resolve({ savedName: 'prygif-x.gif' });
     await first;
 
     expect(h.stored.jobs[0]).toMatchObject({
       state: 'done',
       downloadId: 77,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
       finishedAt: FIXED_NOW,
     });
     expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
@@ -786,7 +786,7 @@ describe('handleResult', () => {
     expect(h.mocks.startDownload).toHaveBeenCalledTimes(1);
     expect(h.mocks.waitForDownload).toHaveBeenCalledTimes(1);
     expect(h.saved).toHaveLength(3);
-    expect(h.stored.jobs[0]).toMatchObject({ state: 'done', downloadId: 77, savedName: 'xgif-x.gif' });
+    expect(h.stored.jobs[0]).toMatchObject({ state: 'done', downloadId: 77, savedName: 'prygif-x.gif' });
     expect(h.badgeCalls()).toEqual(['done']);
 
     await h.coordinator.handleResult('job-1', RESULT);
@@ -818,7 +818,7 @@ describe('handleResult', () => {
     expect(h.stored.jobs[0]).toMatchObject({
       state: 'done',
       downloadId: 55,
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
       result: RESULT_METADATA,
       finishedAt: 7_000,
       updatedAt: 7_000,
@@ -980,11 +980,11 @@ describe('handleError', () => {
     expect(saving.stored.jobs[0]?.state).toBe('saving');
     expect(saving.badgeCalls()).toEqual([]);
 
-    wait.resolve({ savedName: 'xgif-x.gif' });
+    wait.resolve({ savedName: 'prygif-x.gif' });
     await resultPromise;
     expect(saving.stored.jobs[0]).toMatchObject({
       state: 'done',
-      savedName: 'xgif-x.gif',
+      savedName: 'prygif-x.gif',
       downloadId: 77,
     });
     expect(saving.badgeCalls()).toEqual(['done']);

@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- No new permissions, host permissions, CSP changes, or background/offscreen/job/preset schema changes. The popup writes only its own theme key; job state remains background-owned in `xgif.state.v1`.
-- Theme values are exactly `'browser' | 'light' | 'dark'`; missing, invalid, or unreadable preference resolves to `'browser'`. Key: `xgif.theme.v1`; root override attribute: `data-xgif-theme`.
+- No new permissions, host permissions, CSP changes, or background/offscreen/job/preset schema changes. The popup writes only its own theme key; job state remains background-owned in `prygif.state.v1`.
+- Theme values are exactly `'browser' | 'light' | 'dark'`; missing, invalid, or unreadable preference resolves to `'browser'`. Key: `prygif.theme.v1`; root override attribute: `data-prygif-theme`.
 - Theme control: header radio group labeled `Theme` with options `Browser`, `Light`, `Dark`, one click each.
 - Light appearance stays unchanged; dark is a semantic token remap. Preserve `380px` popup width with no horizontal overflow.
 - Contrast floors: normal text ≥ 4.5:1, focus/accent UI ≥ 3:1, both themes.
@@ -46,8 +46,8 @@ These are the uncovered input/failure classes most likely to bite users. Each ha
 - Produces (from `lib/theme.ts`):
   - `export const THEME_PREFERENCES = ['browser', 'light', 'dark'] as const;`
   - `export type ThemePreference = (typeof THEME_PREFERENCES)[number];`
-  - `export const THEME_STORAGE_KEY = 'xgif.theme.v1';`
-  - `export const THEME_ROOT_ATTRIBUTE = 'data-xgif-theme';`
+  - `export const THEME_STORAGE_KEY = 'prygif.theme.v1';`
+  - `export const THEME_ROOT_ATTRIBUTE = 'data-prygif-theme';`
   - `export function normalizeThemePreference(value: unknown): ThemePreference;`
   - `export function readThemePreference(storage?: Pick<Storage, 'getItem'> | null): ThemePreference;`
   - `export function saveThemePreference(preference: ThemePreference, storage?: Pick<Storage, 'setItem' | 'removeItem'> | null): void;`
@@ -115,7 +115,7 @@ Default storage/root resolution is evaluated per call inside `try/catch` (`windo
 
 - [ ] **Step 5: Add the boot script and wire startup**
 
-- `public/theme-boot.js`: classic-script IIFE. Inside `try`, read `window.localStorage.getItem('xgif.theme.v1')`; if the value is `'light'` or `'dark'`, call `document.documentElement.setAttribute('data-xgif-theme', value)`. Empty `catch` — do nothing on unavailable storage. No removing needed (fresh document has no attribute).
+- `public/theme-boot.js`: classic-script IIFE. Inside `try`, read `window.localStorage.getItem('prygif.theme.v1')`; if the value is `'light'` or `'dark'`, call `document.documentElement.setAttribute('data-prygif-theme', value)`. Empty `catch` — do nothing on unavailable storage. No removing needed (fresh document has no attribute).
 - `entrypoints/popup/index.html`: in `<head>`, before `<title>`, add `<script src="/theme-boot.js"></script>` (blocking, no `defer`/`async`).
 - `entrypoints/popup/main.tsx`: import `initializeTheme` from `../../lib/theme` and call `initializeTheme()` once before `createRoot(root).render(...)`.
 
@@ -190,11 +190,11 @@ Expected: FAIL because `ThemeToggle` does not exist and the header has no theme 
 `ThemeToggle` initializes `useState<ThemePreference>(readThemePreference)`, applies the preference in `useEffect` whenever it changes, and on radio change does `setPreference(next)` then `saveThemePreference(next)`. Options (value, visible label, `title`): `browser` → `Browser` / `Follow browser theme`; `light` → `Light` / `Always use light theme`; `dark` → `Dark` / `Always use dark theme`. Markup:
 
 ```tsx
-<div className="xgif-theme" role="radiogroup" aria-label="Theme">
+<div className="prygif-theme" role="radiogroup" aria-label="Theme">
   {OPTIONS.map(option => {
     const selected = preference === option.id;
     return (
-      <label key={option.id} className={`xgif-theme-option${selected ? ' is-selected' : ''}`} title={option.title}>
+      <label key={option.id} className={`prygif-theme-option${selected ? ' is-selected' : ''}`} title={option.title}>
         <input
           type="radio"
           name={groupName}
@@ -209,7 +209,7 @@ Expected: FAIL because `ThemeToggle` does not exist and the header has no theme 
 </div>
 ```
 
-In `PopupView`, wrap the heading and badge in `<div className="xgif-header-main">` and place `<ThemeToggle />` after it inside `<header className="xgif-header">`.
+In `PopupView`, wrap the heading and badge in `<div className="prygif-header-main">` and place `<ThemeToggle />` after it inside `<header className="prygif-header">`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -233,16 +233,16 @@ git commit -m "feat: add header theme toggle"
 - Modify: `components/popup/popup.css`
 
 **Interfaces:**
-- Consumes: DOM hooks `data-xgif-theme="light" | "dark"` and class names from `ThemeToggle`.
+- Consumes: DOM hooks `data-prygif-theme="light" | "dark"` and class names from `ThemeToggle`.
 - Produces: tokenized CSS consumed by all popup components; no TypeScript API.
 
 - [ ] **Step 1: Write the failing palette test**
 
-`tests/unit/theme-palette.test.ts` reads `entrypoints/popup/style.css`. Parse the first `:root { ... }` block for lines matching `--xgif-<name>: light-dark(#rrggbb, #rrggbb);`. Assert the token set equals exactly:
+`tests/unit/theme-palette.test.ts` reads `entrypoints/popup/style.css`. Parse the first `:root { ... }` block for lines matching `--prygif-<name>: light-dark(#rrggbb, #rrggbb);`. Assert the token set equals exactly:
 
 `bg, surface, ink, muted, line, line-strong, accent, accent-soft, warning-bg, warning-line, warning-ink, error-ink, error-bg, error-line, success-ink, disabled-bg, disabled-ink, primary-bg, primary-ink, primary-hover-bg, primary-active-bg, secondary-hover-bg, thumb-bg, thumb-top, thumb-bottom`.
 
-Also assert the CSS contains `color-scheme: light dark` on `:root`, `color-scheme: light` on `:root[data-xgif-theme='light']`, and `color-scheme: dark` on `:root[data-xgif-theme='dark']`. Compute WCAG contrast from the parsed values for both themes (index 0 = light, 1 = dark):
+Also assert the CSS contains `color-scheme: light dark` on `:root`, `color-scheme: light` on `:root[data-prygif-theme='light']`, and `color-scheme: dark` on `:root[data-prygif-theme='dark']`. Compute WCAG contrast from the parsed values for both themes (index 0 = light, 1 = dark):
 
 - Text pairs (≥ 4.5 in both): `ink/bg`, `ink/surface`, `ink/accent-soft`, `ink/secondary-hover-bg`, `muted/bg`, `muted/surface`, `muted/accent-soft`, `warning-ink/warning-bg`, `error-ink/error-bg`, `error-ink/surface`, `success-ink/surface`, `success-ink/bg`, `primary-ink/primary-bg`, `primary-ink/primary-hover-bg`, `primary-ink/primary-active-bg`, `disabled-ink/disabled-bg`.
 - Accent UI pairs (≥ 3 in both): `accent/bg`, `accent/surface`, `accent/accent-soft`.
@@ -259,40 +259,40 @@ Expected: FAIL because `style.css` has no `light-dark()` tokens.
 :root {
   color-scheme: light dark;
 
-  --xgif-bg: light-dark(#f6f7f8, #0f1419);
-  --xgif-surface: light-dark(#ffffff, #171e25);
-  --xgif-ink: light-dark(#0f1419, #e8eef3);
-  --xgif-muted: light-dark(#536471, #a2b0bc);
-  --xgif-line: light-dark(#d5dde2, #2f3b46);
-  --xgif-line-strong: light-dark(#b9c4cc, #5a6c7c);
-  --xgif-accent: light-dark(#0b63ce, #6cb6ff);
-  --xgif-accent-soft: light-dark(#e8f1fd, #15283d);
-  --xgif-warning-bg: light-dark(#fff6db, #30260f);
-  --xgif-warning-line: light-dark(#d99a00, #c08a22);
-  --xgif-warning-ink: light-dark(#5c3d00, #ffd88a);
-  --xgif-error-ink: light-dark(#a1261b, #ffb4ab);
-  --xgif-error-bg: light-dark(#fdecea, #351c1a);
-  --xgif-error-line: light-dark(#e3a29a, #9a4a40);
-  --xgif-success-ink: light-dark(#0a6b38, #6fdc9d);
-  --xgif-disabled-bg: light-dark(#dde3e7, #252e37);
-  --xgif-disabled-ink: light-dark(#536471, #9aa8b5);
-  --xgif-primary-bg: light-dark(#0f1419, #e8eef3);
-  --xgif-primary-ink: light-dark(#ffffff, #0f1419);
-  --xgif-primary-hover-bg: light-dark(#232c35, #d3dde6);
-  --xgif-primary-active-bg: light-dark(#000000, #bcc9d4);
-  --xgif-secondary-hover-bg: light-dark(#eef1f3, #212c36);
-  --xgif-thumb-bg: light-dark(#e3e8ec, #232e38);
-  --xgif-thumb-top: light-dark(#e8ecef, #2a343d);
-  --xgif-thumb-bottom: light-dark(#dbe1e6, #222b33);
+  --prygif-bg: light-dark(#f6f7f8, #0f1419);
+  --prygif-surface: light-dark(#ffffff, #171e25);
+  --prygif-ink: light-dark(#0f1419, #e8eef3);
+  --prygif-muted: light-dark(#536471, #a2b0bc);
+  --prygif-line: light-dark(#d5dde2, #2f3b46);
+  --prygif-line-strong: light-dark(#b9c4cc, #5a6c7c);
+  --prygif-accent: light-dark(#0b63ce, #6cb6ff);
+  --prygif-accent-soft: light-dark(#e8f1fd, #15283d);
+  --prygif-warning-bg: light-dark(#fff6db, #30260f);
+  --prygif-warning-line: light-dark(#d99a00, #c08a22);
+  --prygif-warning-ink: light-dark(#5c3d00, #ffd88a);
+  --prygif-error-ink: light-dark(#a1261b, #ffb4ab);
+  --prygif-error-bg: light-dark(#fdecea, #351c1a);
+  --prygif-error-line: light-dark(#e3a29a, #9a4a40);
+  --prygif-success-ink: light-dark(#0a6b38, #6fdc9d);
+  --prygif-disabled-bg: light-dark(#dde3e7, #252e37);
+  --prygif-disabled-ink: light-dark(#536471, #9aa8b5);
+  --prygif-primary-bg: light-dark(#0f1419, #e8eef3);
+  --prygif-primary-ink: light-dark(#ffffff, #0f1419);
+  --prygif-primary-hover-bg: light-dark(#232c35, #d3dde6);
+  --prygif-primary-active-bg: light-dark(#000000, #bcc9d4);
+  --prygif-secondary-hover-bg: light-dark(#eef1f3, #212c36);
+  --prygif-thumb-bg: light-dark(#e3e8ec, #232e38);
+  --prygif-thumb-top: light-dark(#e8ecef, #2a343d);
+  --prygif-thumb-bottom: light-dark(#dbe1e6, #222b33);
 }
 
-:root[data-xgif-theme='light'] { color-scheme: light; }
-:root[data-xgif-theme='dark'] { color-scheme: dark; }
+:root[data-prygif-theme='light'] { color-scheme: light; }
+:root[data-prygif-theme='dark'] { color-scheme: dark; }
 
 html,
 body {
-  background: var(--xgif-bg);
-  color: var(--xgif-ink);
+  background: var(--prygif-bg);
+  color: var(--prygif-ink);
 }
 ```
 
@@ -300,24 +300,24 @@ Keep the existing `body { width: 380px; margin: 0; overflow-x: hidden; font-fami
 
 - [ ] **Step 4: Update `popup.css` and style the header control**
 
-- Remove the `--xgif-*` token declarations from `.xgif-popup`; keep its box-sizing, width, padding, background, color, font, line-height, text-align.
-- Replace hardcoded colors: thumb background → `var(--xgif-thumb-bg)`; placeholder gradient stops → `var(--xgif-thumb-top)` / `var(--xgif-thumb-bottom)`; primary button text/border/background/hover/active → `var(--xgif-primary-ink)` and the primary tokens (including `:disabled` keeping disabled tokens); secondary hover background → `var(--xgif-secondary-hover-bg)`.
-- Header layout: `.xgif-header` becomes `display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--xgif-line);`. Add `.xgif-header-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }`. Keep `.xgif-heading` unchanged.
+- Remove the `--prygif-*` token declarations from `.prygif-popup`; keep its box-sizing, width, padding, background, color, font, line-height, text-align.
+- Replace hardcoded colors: thumb background → `var(--prygif-thumb-bg)`; placeholder gradient stops → `var(--prygif-thumb-top)` / `var(--prygif-thumb-bottom)`; primary button text/border/background/hover/active → `var(--prygif-primary-ink)` and the primary tokens (including `:disabled` keeping disabled tokens); secondary hover background → `var(--prygif-secondary-hover-bg)`.
+- Header layout: `.prygif-header` becomes `display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--prygif-line);`. Add `.prygif-header-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }`. Keep `.prygif-heading` unchanged.
 - Add:
 
 ```css
-.xgif-theme {
+.prygif-theme {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--xgif-line);
+  border: 1px solid var(--prygif-line);
   border-radius: 7px;
-  background: var(--xgif-surface);
+  background: var(--prygif-surface);
 }
 
-.xgif-theme-option {
+.prygif-theme-option {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -325,7 +325,7 @@ Keep the existing `body { width: 380px; margin: 0; overflow-x: hidden; font-fami
   min-height: 24px;
   padding: 3px 6px;
   border-radius: 5px;
-  color: var(--xgif-muted);
+  color: var(--prygif-muted);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
@@ -334,7 +334,7 @@ Keep the existing `body { width: 380px; margin: 0; overflow-x: hidden; font-fami
   user-select: none;
 }
 
-.xgif-theme-option input[type='radio'] {
+.prygif-theme-option input[type='radio'] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -344,20 +344,20 @@ Keep the existing `body { width: 380px; margin: 0; overflow-x: hidden; font-fami
 }
 
 @media (hover: hover) {
-  .xgif-theme-option:not(.is-selected):hover {
-    background: var(--xgif-secondary-hover-bg);
-    color: var(--xgif-ink);
+  .prygif-theme-option:not(.is-selected):hover {
+    background: var(--prygif-secondary-hover-bg);
+    color: var(--prygif-ink);
   }
 }
 
-.xgif-theme-option.is-selected {
-  background: var(--xgif-primary-bg);
-  color: var(--xgif-primary-ink);
+.prygif-theme-option.is-selected {
+  background: var(--prygif-primary-bg);
+  color: var(--prygif-primary-ink);
 }
 
-.xgif-theme-option:has(input:focus-visible) {
+.prygif-theme-option:has(input:focus-visible) {
   z-index: 1;
-  outline: 2px solid var(--xgif-accent);
+  outline: 2px solid var(--prygif-accent);
   outline-offset: 2px;
 }
 ```
@@ -395,10 +395,10 @@ git commit -m "feat: add dark popup palette and theme styles"
 Use `launchWithExtension(profileDir())` (copy the `profileDir`/`test.info().outputPath('brave-profile')` helper from other e2e specs). One test, always closing the context in `finally`:
 
 1. Open a new page; set `await page.emulateMedia({ colorScheme: 'dark' })`; `await page.goto(\`chrome-extension://\${extensionId}/popup.html\`)`.
-2. Theme group is visible, Browser is checked, and `getComputedStyle(document.body).backgroundColor` is `rgb(15, 20, 25)`. All three labels fit inside the 380px viewport (`document.documentElement.scrollWidth <= 380` and every `.xgif-theme-option` has `getBoundingClientRect().right <= 380`).
+2. Theme group is visible, Browser is checked, and `getComputedStyle(document.body).backgroundColor` is `rgb(15, 20, 25)`. All three labels fit inside the 380px viewport (`document.documentElement.scrollWidth <= 380` and every `.prygif-theme-option` has `getBoundingClientRect().right <= 380`).
 3. Keyboard focus check: click empty popup body, press `Tab`; the first radio (Browser) receives focus, its wrapping label matches `:has(input:focus-visible)`, and its computed `outlineStyle` is `solid` with `outlineWidth` `2px`.
 4. `emulateMedia({ colorScheme: 'light' })` → background becomes `rgb(246, 247, 248)` while Browser stays checked (live follow).
-5. Click the `Dark` label (`page.getByRole('radiogroup', { name: 'Theme' }).locator('label').filter({ hasText: 'Dark' }).click()` because the native input is visually hidden). Assert Dark checked, `localStorage.getItem('xgif.theme.v1') === 'dark'`, background dark; emulate light → background stays dark.
+5. Click the `Dark` label (`page.getByRole('radiogroup', { name: 'Theme' }).locator('label').filter({ hasText: 'Dark' }).click()` because the native input is visually hidden). Assert Dark checked, `localStorage.getItem('prygif.theme.v1') === 'dark'`, background dark; emulate light → background stays dark.
 6. Reload → Dark checked and background dark; click `Light`; emulate dark → background stays light; reload → Light checked and background light.
 7. Click `Browser`; assert localStorage key is `null`; emulate dark → background dark, then light → background light; reload with light emulation → Browser checked and background light.
 
@@ -416,7 +416,7 @@ Expected: `package.json` and `package-lock.json` show `0.2.0`.
 
 - [ ] **Step 4: Update docs**
 
-- `docs/decisions.md`: add a newest-first entry dated 2026-12-31 titled with the popup theme decision. Record: Browser default and live follow via `prefers-color-scheme`; header `Browser / Light / Dark` radio group; explicit Light/Dark override; preference key `xgif.theme.v1` in popup-local Web Storage as a deliberate narrow exception to background-owned storage (synchronous pre-paint read, popup-only UI preference, no permissions); CSS `light-dark()` + `color-scheme` with dark semantic token remap and measured contrast; no job/preset/background changes; version 0.2.0.
+- `docs/decisions.md`: add a newest-first entry dated 2026-12-31 titled with the popup theme decision. Record: Browser default and live follow via `prefers-color-scheme`; header `Browser / Light / Dark` radio group; explicit Light/Dark override; preference key `prygif.theme.v1` in popup-local Web Storage as a deliberate narrow exception to background-owned storage (synchronous pre-paint read, popup-only UI preference, no permissions); CSS `light-dark()` + `color-scheme` with dark semantic token remap and measured contrast; no job/preset/background changes; version 0.2.0.
 - `docs/agent.md`: update last-updated/current version to `0.2.0`; add theme row to §2; mention `lib/theme.ts`, `ThemeToggle`, `public/theme-boot.js`, and the theme CSS contract in §3/§4 or §5 as fits; update §7 e2e counts to 10 with theme 1; update unit test file/test counts to actual output; add a theme recipe row to §10; note the popup-only storage exception.
 - `AGENTS.md`: update "Current version: 0.2.0"; mention theme module/control in layout; add popup theme bullets (Browser default, remembered explicit choice, no new permissions) under "What we're building".
 - `README.md`: add a theme bullet to "The idea in one breath" (follows Brave's theme by default; Browser/Light/Dark choice remembered); update the version text from `0.1.1` to `0.2.0`; optionally link the theme design/plan under Docs.

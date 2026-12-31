@@ -1,4 +1,4 @@
-# XGif Settings Design
+# PryGif Settings Design
 
 > **Status:** Approved by the user on 2026-12-31 ("Do it as you proposed").
 > **Applies to:** v0.3.0.
@@ -6,7 +6,7 @@
 
 ## Intent
 
-Give XGif one small Settings screen inside the popup for the choices that are safe and useful to change:
+Give PryGif one small Settings screen inside the popup for the choices that are safe and useful to change:
 
 - which theme palette the popup uses;
 - how strong the single gifsicle lossy pass is (15–30);
@@ -44,7 +44,7 @@ The product stays zero-config by default: a fresh install behaves exactly like v
 ### Settings screen layout
 
 ```text
-[XGif v0.3.0]    [LOCAL ONLY]    [🖥 ☀ ☾] [⚙]
+[PryGif v0.3.0]    [LOCAL ONLY]    [🖥 ☀ ☾] [⚙]
 ──────────────────────────────────────────────
 ← Back   Settings
 
@@ -75,8 +75,8 @@ The screen should fit comfortably in the 380 px popup without horizontal overflo
 
 - Three native radio cards in order: **Aubergine** (`aubergine`, default), **Aubergine Neutral** (`aubergine-neutral`), **Legacy Slate** (`legacy-slate`).
 - Each card shows the palette name and four decorative swatches (background, surface, accent, warning) rendered with that palette's real tokens and the current light/dark mode. Selecting a palette re-themes the whole popup immediately, including Settings itself.
-- Selecting Aubergine Neutral or Legacy Slate stores `xgif.palette.v1` in popup-local Web Storage and sets `data-xgif-palette` on the root. Selecting Aubergine removes the key and attribute (default).
-- Light/dark mode remains controlled only by the header Appearance switch (`xgif.theme.v1`, `data-xgif-theme`). The two axes compose independently: every palette supplies all 25 tokens as `light-dark(light, dark)` pairs.
+- Selecting Aubergine Neutral or Legacy Slate stores `prygif.palette.v1` in popup-local Web Storage and sets `data-prygif-palette` on the root. Selecting Aubergine removes the key and attribute (default).
+- Light/dark mode remains controlled only by the header Appearance switch (`prygif.theme.v1`, `data-prygif-theme`). The two axes compose independently: every palette supplies all 25 tokens as `light-dark(light, dark)` pairs.
 - The pre-paint boot script reads both keys so the first paint uses the stored mode and palette.
 
 ### Conversion controls
@@ -108,12 +108,12 @@ interface ConversionSettings {
 }
 ```
 
-- `SETTINGS_STORAGE_KEY = 'xgif.settings.v1'`.
+- `SETTINGS_STORAGE_KEY = 'prygif.settings.v1'`.
 - Stored shape: `{ version: 1, lossy, fpsCaps }`.
 - Defaults: `{ lossy: 30, fpsCaps: { 'match-source': null, balanced: 15, compact: 15 } }`.
 - `normalizeSettings` is tolerant per field for display/loading: invalid lossy → 30; invalid cap → that preset's default. `normalizeStoredSettings` first requires a record with `version: 1`, otherwise returns defaults.
 - `isValidConversionSettings` is strict for writes: full object, integer lossy in range, and each preset cap is null or an allowed numeric option. The background rejects invalid writes with `The settings are invalid.`
-- Background owns writes. `XGIF_SET_SETTINGS` carries the full `ConversionSettings`. The popup reads settings directly (like job state) but never writes `browser.storage.local`.
+- Background owns writes. `PRYGIF_SET_SETTINGS` carries the full `ConversionSettings`. The popup reads settings directly (like job state) but never writes `browser.storage.local`.
 - `CoordinatorDeps` gains `loadSettings()` and `saveSettings(settings)`. `setSettings` validates, copies canonical values, and saves under the existing `stateGate`.
 - `startJob` reads/normalizes the current settings and creates a conversion snapshot inside the same serialized `stateGate` section that creates the job. A concurrent settings write therefore lands either fully before or fully after the snapshot.
 
@@ -135,8 +135,8 @@ interface ConversionSnapshot {
 
 ### Protocol and pipeline
 
-- `PopupToBackground` gains `{ type: 'XGIF_SET_SETTINGS'; settings: ConversionSettings }`.
-- `BackgroundToOffscreen` `XGIF_OFFSCREEN_RUN` replaces `preset` with `conversion: ConversionSnapshot`.
+- `PopupToBackground` gains `{ type: 'PRYGIF_SET_SETTINGS'; settings: ConversionSettings }`.
+- `BackgroundToOffscreen` `PRYGIF_OFFSCREEN_RUN` replaces `preset` with `conversion: ConversionSnapshot`.
 - Background `runOffscreen(job)` sends `job.conversion` or the legacy fallback snapshot.
 - Offscreen validates the snapshot strictly and rejects invalid requests with `Invalid run request.` It no longer imports presets.
 - `runConversionJob(media, conversion, onPhase)` and `optimizeGif(rawBytes, lossy)` use the snapshot directly.
@@ -149,7 +149,7 @@ interface ConversionSnapshot {
 - Add palette metadata and storage helpers to `lib/theme.ts`: `THEME_PALETTES`, labels, `DEFAULT_THEME_PALETTE`, `PALETTE_STORAGE_KEY`, `PALETTE_ROOT_ATTRIBUTE`, normalize/read/save/apply helpers. `initializeTheme()` applies both mode and palette.
 - `entrypoints/popup/style.css`:
   - Keep `:root` `color-scheme` and explicit mode overrides.
-  - Define Aubergine tokens under `:root, [data-xgif-palette='aubergine']`, Aubergine Neutral under `[data-xgif-palette='aubergine-neutral']`, and Legacy Slate under `[data-xgif-palette='legacy-slate']`. Every block declares all 25 tokens.
+  - Define Aubergine tokens under `:root, [data-prygif-palette='aubergine']`, Aubergine Neutral under `[data-prygif-palette='aubergine-neutral']`, and Legacy Slate under `[data-prygif-palette='legacy-slate']`. Every block declares all 25 tokens.
   - The unscoped palette attribute selectors let each palette swatch strip apply a full token set as a nested element, while inheriting the current light/dark `color-scheme` from the root.
 - `public/theme-boot.js` duplicates both storage reads and attributes for pre-paint application.
 - `tests/unit/theme-palette.test.ts` parses all three complete palettes and enforces the existing contrast floors, hue guard, and token completeness per palette.

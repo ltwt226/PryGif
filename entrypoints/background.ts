@@ -34,7 +34,7 @@ async function hasOffscreenDocument(): Promise<boolean> {
 
 async function queryOffscreenStatus(): Promise<OffscreenStatus | null> {
   try {
-    const response: unknown = await browser.runtime.sendMessage({ type: 'XGIF_OFFSCREEN_STATUS' });
+    const response: unknown = await browser.runtime.sendMessage({ type: 'PRYGIF_OFFSCREEN_STATUS' });
     return isOffscreenStatus(response) ? response : null;
   } catch {
     return null;
@@ -112,7 +112,7 @@ async function getOffscreenStatus(): Promise<OffscreenProbe | null> {
 async function runOffscreen(job: JobRecord): Promise<OffscreenRunResponse> {
   try {
     const response: unknown = await browser.runtime.sendMessage({
-      type: 'XGIF_OFFSCREEN_RUN',
+      type: 'PRYGIF_OFFSCREEN_RUN',
       jobId: job.id,
       media: job.media,
       conversion: resolveJobConversion(job),

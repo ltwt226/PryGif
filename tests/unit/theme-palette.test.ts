@@ -70,11 +70,11 @@ const rawCss = readFileSync(resolve(process.cwd(), 'entrypoints/popup/style.css'
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
 
 function paletteForSelector(selector: string): PaletteId {
-  if (selector.includes("[data-xgif-palette='oled']")) return 'oled';
-  if (selector.includes("[data-xgif-palette='legacy-slate']")) return 'legacy-slate';
+  if (selector.includes("[data-prygif-palette='oled']")) return 'oled';
+  if (selector.includes("[data-prygif-palette='legacy-slate']")) return 'legacy-slate';
   if (
-    selector === ":root, [data-xgif-palette='aubergine-neutral']" ||
-    selector === "[data-xgif-palette='aubergine-neutral'], :root"
+    selector === ":root, [data-prygif-palette='aubergine-neutral']" ||
+    selector === "[data-prygif-palette='aubergine-neutral'], :root"
   ) {
     return 'aubergine-neutral';
   }
@@ -84,7 +84,7 @@ function paletteForSelector(selector: string): PaletteId {
 function parsePalettes(source: string): Map<PaletteId, Palette> {
   const palettes = new Map<PaletteId, Palette>();
   const tokenPattern =
-    /--xgif-([a-z0-9-]+):\s*light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)\s*;/g;
+    /--prygif-([a-z0-9-]+):\s*light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)\s*;/g;
   for (const block of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selector = (block[1] ?? '').replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
     const body = block[2] ?? '';
@@ -154,7 +154,7 @@ const palettes = parsePalettes(css);
 describe('popup theme palettes', () => {
   it('declares exactly the semantic light/dark tokens for all three palettes', () => {
     expect([...palettes.keys()].sort()).toEqual([...PALETTE_IDS].sort());
-    const tokenDeclarations = css.match(/--xgif-[a-z0-9-]+:\s*light-dark\(/g) ?? [];
+    const tokenDeclarations = css.match(/--prygif-[a-z0-9-]+:\s*light-dark\(/g) ?? [];
     expect(tokenDeclarations).toHaveLength(EXPECTED_TOKENS.length * PALETTE_IDS.length);
 
     for (const paletteId of PALETTE_IDS) {
@@ -171,10 +171,10 @@ describe('popup theme palettes', () => {
 
   it('scopes palette blocks so nested previews can apply a complete palette', () => {
     for (const paletteId of PALETTE_IDS) {
-      expect(css).toContain(`[data-xgif-palette='${paletteId}']`);
+      expect(css).toContain(`[data-prygif-palette='${paletteId}']`);
     }
-    expect(css).toMatch(/:root\s*,\s*\[data-xgif-palette='aubergine-neutral'\]\s*\{/);
-    expect(css).not.toMatch(/\[data-xgif-palette='aubergine'\]/);
+    expect(css).toMatch(/:root\s*,\s*\[data-prygif-palette='aubergine-neutral'\]\s*\{/);
+    expect(css).not.toMatch(/\[data-prygif-palette='aubergine'\]/);
   });
 
   it('uses pure black OLED dark tokens and mirrors Neutral light tokens', () => {
@@ -192,8 +192,8 @@ describe('popup theme palettes', () => {
 
   it('switches color-scheme for browser, light, and dark modes', () => {
     expect(css).toMatch(/:root\s*\{\s*color-scheme:\s*light dark;\s*\}/);
-    expect(css).toMatch(/:root\[data-xgif-theme='light'\]\s*\{\s*color-scheme:\s*light;\s*\}/);
-    expect(css).toMatch(/:root\[data-xgif-theme='dark'\]\s*\{\s*color-scheme:\s*dark;\s*\}/);
+    expect(css).toMatch(/:root\[data-prygif-theme='light'\]\s*\{\s*color-scheme:\s*light;\s*\}/);
+    expect(css).toMatch(/:root\[data-prygif-theme='dark'\]\s*\{\s*color-scheme:\s*dark;\s*\}/);
   });
 
   it.each(PALETTE_IDS.flatMap(paletteId => TEXT_PAIRS.map(pairTokens => [paletteId, ...pairTokens] as const)))(

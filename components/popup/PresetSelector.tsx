@@ -13,15 +13,15 @@ export function PresetSelector({ preset, fpsCaps, onSelect }: PresetSelectorProp
   const groupName = `${baseId}-preset`;
 
   return (
-    <div className="xgif-presets">
-      <p className="xgif-section-label">Quality</p>
-      <div className="xgif-preset-options" role="radiogroup" aria-label="Quality">
+    <div className="prygif-presets">
+      <p className="prygif-section-label">Quality</p>
+      <div className="prygif-preset-options" role="radiogroup" aria-label="Quality">
         {PRESET_LIST.map(def => {
           const selected = preset === def.id;
           const labelId = `${baseId}-${def.id}-label`;
           const hintId = `${baseId}-${def.id}-hint`;
           return (
-            <label key={def.id} className={`xgif-option xgif-preset-option${selected ? ' is-selected' : ''}`}>
+            <label key={def.id} className={`prygif-option prygif-preset-option${selected ? ' is-selected' : ''}`}>
               <input
                 type="radio"
                 name={groupName}
@@ -31,11 +31,11 @@ export function PresetSelector({ preset, fpsCaps, onSelect }: PresetSelectorProp
                 aria-labelledby={labelId}
                 aria-describedby={hintId}
               />
-              <span className="xgif-preset-text">
-                <span id={labelId} className="xgif-preset-label">
+              <span className="prygif-preset-text">
+                <span id={labelId} className="prygif-preset-label">
                   {def.label}
                 </span>
-                <span id={hintId} className="xgif-preset-hint">
+                <span id={hintId} className="prygif-preset-hint">
                   {formatPresetHint(def.id, fpsCaps[def.id])}
                 </span>
               </span>
