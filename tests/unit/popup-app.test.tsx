@@ -25,6 +25,7 @@ const { fakeBrowser, storageListeners } = vi.hoisted(() => {
     },
     runtime: {
       sendMessage: vi.fn<(message: SentMessage) => Promise<unknown>>(),
+      getManifest: vi.fn(() => ({ version: '7.8.9' })),
     },
     storage: {
       local: {
@@ -158,6 +159,14 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe('App header', () => {
+  it('shows the version from the extension manifest', async () => {
+    render(<App />);
+
+    expect(await screen.findByText('v7.8.9')).toBeInTheDocument();
+  });
 });
 
 describe('App unsupported pages', () => {

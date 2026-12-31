@@ -5,6 +5,7 @@
 - **v1 implementation is complete** and the automated checks pass (TypeScript compile, Vitest unit suite, production build + manifest guard, and Playwright e2e against the installed Brave). **Manual smoke in real, logged-in Brave:** the user tried the production build in their logged-in Brave and reported it working (informal pass; not every edge case on the full checklist was individually confirmed by hand; see `docs/decisions.md`).
 - Delivery shape and implementation stack are chosen and validated by the feasibility spike: a pure Brave extension with local, in-browser conversion (TypeScript + WXT + React; FFmpeg.wasm + gifsicle.wasm in an offscreen document, two-pass palette, gifsicle `-O2 --lossy=30`). The design is approved at `docs/superpowers/specs/2026-12-31-xgif-design.md`; the task-by-task plan is at `docs/superpowers/plans/2026-12-31-xgif-implementation.md`.
 - Package manager is npm (`package-lock.json`). Node >= 22 is required (WXT 0.21); on this Windows machine Node is at `C:\Program Files\nodejs`. Target browser is Brave desktop on Windows.
+- **Current version: 0.1.1.** `package.json` is the only version source; WXT derives the manifest `version` from it and the popup header shows `v<version>`. Bump before building so `brave://extensions` and the popup identify the loaded build.
 
 ## Layout and development
 
@@ -37,6 +38,7 @@ npm.cmd run prepare:assets  # copy FFmpeg.wasm and gifsicle worker into public/
 - `test:e2e` leaves the E2E variant in `.output/chrome-mv3` (adds `http://127.0.0.1/*` host access and `bridge.html`/`bridge.js`). Always finish with `npm run build && npm run verify:manifest` so the production build is what remains in `.output/chrome-mv3`.
 - E2E uses the installed Brave at `C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe` by default; set `BRAVE_PATH` to override. Do not download Playwright browsers. E2E tests skip when Brave is not found.
 - `fixtures:e2e` caches the public 10 s 360p sample MP4 at `tests/fixtures/.cache/sample-360.mp4`; pipeline and job-flow e2e need it. No lint or format script exists.
+- Versioning: version lives only in `package.json` (never hardcode it in `wxt.config.ts`); WXT writes it into the manifest and the popup header shows `v<version>`. Bump with `npm.cmd version patch --no-git-tag-version` (or `minor`/`major`) before building; `npm.cmd run verify:manifest` fails if the manifest version does not match `package.json`.
 
 ## What we're building
 

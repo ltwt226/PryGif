@@ -122,7 +122,7 @@ All other pages (home feed, profiles, search, notifications, `/status/<id>/analy
 ### 5.4 Popup wireframe (text)
 
 ```text
-XGif                                      [local only]
+XGif  v<version>                          [local only]
 ──────────────────────────────────────────────────────
 @handle                             status 1234567890
 
@@ -145,7 +145,7 @@ Saved to Downloads · filename · size [ Show in folder ]
 Dismiss
 ```
 
-The exact visual styling is left to the builder; the states, labels, and one-primary-action structure above are the design.
+The exact visual styling is left to the builder; the states, labels, and one-primary-action structure above are the design. The header shows the extension version (`v<version>`, read from the built manifest) next to XGif so the loaded build is easy to identify.
 
 ## 6. Architecture
 

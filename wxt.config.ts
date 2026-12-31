@@ -11,7 +11,6 @@ export default defineConfig({
   manifest: {
     name: 'XGif',
     description: 'Save an X post video or GIF as a ready-to-share GIF.',
-    version: '0.1.0',
     permissions: ['storage', 'downloads', 'offscreen'],
     host_permissions: [
       'https://x.com/*',

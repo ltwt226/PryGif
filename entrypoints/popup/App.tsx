@@ -93,6 +93,15 @@ function sendReconcileNudge(): void {
   }
 }
 
+function getExtensionVersion(): string {
+  try {
+    const version = browser.runtime.getManifest().version;
+    return typeof version === 'string' ? version.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 export default function App() {
   // page stays null until the active tab and stored state have been read once,
   // so the popup never flashes the unsupported-page notice on a post.
@@ -327,6 +336,7 @@ export default function App() {
     selectedMediaIndex,
     preset,
     job: displayJob,
+    version: getExtensionVersion(),
     actionError,
     starting,
   };

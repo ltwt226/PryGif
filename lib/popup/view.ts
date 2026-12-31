@@ -35,6 +35,8 @@ export interface PopupViewModel {
   preset: PresetId;
   /** Current active job if any, else the latest job. */
   job: JobRecord | null;
+  /** Extension manifest version shown in the popup header. */
+  version: string;
   actionError?: string | null;
   starting?: boolean;
 }

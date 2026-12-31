@@ -29,7 +29,7 @@ const HOOK_MISSING_MESSAGE =
 const BUSY_MESSAGE = 'XGif is still working on the previous GIF.';
 
 export function PopupView({ view, actions }: PopupViewProps) {
-  const { page, extraction, job } = view;
+  const { page, extraction, job, version } = view;
   const warningId = useId();
   const busyId = useId();
 
@@ -116,7 +116,10 @@ export function PopupView({ view, actions }: PopupViewProps) {
   return (
     <div className="xgif-popup">
       <header className="xgif-header">
-        <h1 className="xgif-title">XGif</h1>
+        <div className="xgif-heading">
+          <h1 className="xgif-title">XGif</h1>
+          {version ? <span className="xgif-version">v{version}</span> : null}
+        </div>
         <span className="xgif-badge">local only</span>
       </header>
       {page.supported ? (
