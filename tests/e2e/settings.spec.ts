@@ -68,6 +68,21 @@ test('settings manage dark-only OLED palette, Neutral default, lossy level, and 
     await expect(page.getByRole('heading', { level: 2, name: 'Settings' })).toBeVisible();
     await expect(gear).toHaveAttribute('aria-pressed', 'true');
 
+    // Back stays anchored left; the Settings title is anchored to the content's right edge.
+    const settingsTopLayout = await page.evaluate(() => {
+      const header = document.querySelector('.xgif-header')?.getBoundingClientRect();
+      const back = document.querySelector('.xgif-back-button')?.getBoundingClientRect();
+      const title = document.querySelector('.xgif-settings-title')?.getBoundingClientRect();
+      return {
+        headerLeft: header?.left ?? 0,
+        headerRight: header?.right ?? 0,
+        backLeft: back?.left ?? 0,
+        titleRight: title?.right ?? 0,
+      };
+    });
+    expect(Math.abs(settingsTopLayout.backLeft - settingsTopLayout.headerLeft)).toBeLessThanOrEqual(1);
+    expect(Math.abs(settingsTopLayout.titleRight - settingsTopLayout.headerRight)).toBeLessThanOrEqual(1);
+
     const themeGroup = page.getByRole('radiogroup', { name: 'Theme' });
     const oledRadio = themeGroup.getByRole('radio', { name: 'OLED', exact: true });
     const neutralRadio = themeGroup.getByRole('radio', { name: 'Aubergine Neutral' });

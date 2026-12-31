@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Settings title anchored to the right (0.4.1)
+
+- **Settings heading moves to the right edge of its row.** `.xgif-settings-top` now uses `justify-content: space-between`, so the `Back` button stays anchored to the content's left edge and the `Settings` heading sits at the right edge, aligned with the popup header/content column (364px in the 380px popup). DOM order stays Back → Settings for keyboard/reading order; no logic, palette, layout-height, or storage changes.
+- **Guarded in Brave e2e.** `settings.spec.ts` now asserts the Back button's left edge matches the header's left edge within 1px and the Settings title's right edge matches the header's right edge within 1px, while continuing the full Settings flow and 380×600 fit check.
+- **Version bumped 0.4.0 → 0.4.1** (patch, visual alignment).
+
 ## 2026-12-31: OLED replaces Aubergine; Aubergine Neutral is the default; OLED only in dark mode (0.4.0)
 
 - **Aubergine palette theme retired; OLED theme added.** Palette IDs are now `oled`, `aubergine-neutral` (default), `legacy-slate`; labels `OLED`, `Aubergine Neutral`, `Legacy Slate`. The old Aubergine CSS block and ID are gone; stored `'aubergine'` values normalize to `aubergine-neutral`. OLED dark tokens: bg `#000000`, surface `#0d0b12`, ink `#ece8f5`, muted `#a79fb9`, line `#2f283c`, line-strong `#6a5d83`, accent `#a67cc0`, accent-soft `#241732`, Berry warning unchanged, disabled bg `#1b1723`, primary ink `#000000`, secondary hover `#15121c`, thumbnail fills `#14111b`/`#191521`/`#0f0d15`; remaining dark tokens match Aubergine Neutral. Reason: replace the violet-tinted black theme with a true-black OLED canvas and keep Aubergine's violet accent family.
