@@ -9,7 +9,7 @@ export default defineConfig({
     define: { __XGIF_E2E__: JSON.stringify(e2e) },
   }),
   manifest: {
-    name: 'XGif',
+    name: 'PryGif',
     description: 'Save an X post video or GIF as a ready-to-share GIF.',
     permissions: ['storage', 'downloads', 'offscreen'],
     host_permissions: [
@@ -25,6 +25,6 @@ export default defineConfig({
       extension_pages:
         "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';",
     },
-    action: { default_title: 'XGif' },
+    action: { default_title: 'PryGif' },
   },
 });

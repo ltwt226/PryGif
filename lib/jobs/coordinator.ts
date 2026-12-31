@@ -59,7 +59,7 @@ export interface CoordinatorDeps {
 
 const STATUS_ID_PATTERN = /^\d+$/;
 const OFFSCREEN_PHASES: ReadonlySet<string> = new Set(['fetching', 'converting', 'optimizing']);
-const BUSY_MESSAGE = 'XGif is still working on the previous GIF.';
+const BUSY_MESSAGE = 'PryGif is still working on the previous GIF.';
 const DEFAULT_START_ERROR = 'Could not start the conversion.';
 const DEFAULT_SAVE_ERROR = 'Could not save the GIF to Downloads.';
 const CANCEL_SAVING_ERROR = 'The GIF is already being saved.';

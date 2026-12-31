@@ -120,7 +120,7 @@ async function runOffscreen(job: JobRecord): Promise<OffscreenRunResponse> {
     if (isOffscreenRunResponse(response)) return response;
     return { ok: false, error: DEFAULT_START_ERROR };
   } catch (error) {
-    console.error('XGif: failed to send the job to the offscreen document', error);
+    console.error('PryGif: failed to send the job to the offscreen document', error);
     return { ok: false, error: DEFAULT_START_ERROR };
   }
 }

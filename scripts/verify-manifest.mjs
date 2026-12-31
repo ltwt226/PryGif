@@ -170,7 +170,7 @@ try {
 }
 
 check(manifest.manifest_version === 3, `manifest_version must be 3 (got ${describe(manifest.manifest_version)})`);
-check(manifest.name === 'XGif', `name must be "XGif" (got ${describe(manifest.name)})`);
+check(manifest.name === 'PryGif', `name must be "PryGif" (got ${describe(manifest.name)})`);
 check(
   typeof manifest.version === 'string' && manifest.version.length > 0,
   `version must be a non-empty string (got ${describe(manifest.version)})`,

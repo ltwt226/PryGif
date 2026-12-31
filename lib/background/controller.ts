@@ -75,7 +75,7 @@ export function createBackgroundController(
 ): BackgroundController {
   const onStartupError =
     options.onStartupError ??
-    ((error: unknown) => console.error('XGif: startup reconciliation failed', error));
+    ((error: unknown) => console.error('PryGif: startup reconciliation failed', error));
 
   // Startup reconciliation runs before any incoming message is handled so it
   // cannot race a fresh start job (for example clearing its busy badge).

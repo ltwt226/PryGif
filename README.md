@@ -1,18 +1,18 @@
-# XGif
+# PryGif
 
-> Working title. Easy to rename before anything ships.
+> Renamed from the XGif working title in v0.4.2. Saved files keep the `xgif-` prefix and internal keys stay `xgif.*`.
 
 A simple way to grab a video or GIF from an X post while browsing in Brave, and turn videos into ready-to-share GIFs, without bouncing between third-party downloader and converter sites.
 
 ## Status
 
-v1 is implemented as a pure Brave extension built with TypeScript, WXT, and React, converting locally with FFmpeg.wasm (two-pass palette) and gifsicle.wasm in an offscreen document. v0.2 added light/dark popup appearance that follows Brave by default (Aubergine palette, Berry warning, icon-only monitor/sun/moon Appearance toggle). **v0.3.0 added an in-popup Settings screen** behind a header gear: pick one of three theme palettes, set the gifsicle lossy level (15–30), and set the frame-rate cap for each quality preset. **v0.3.1** restored Legacy Slate's original blue accent and moved the `LOCAL ONLY` badge beside the title/version on the left, giving the header controls clear space on the right. **v0.4.0** retires the Aubergine palette theme and adds a dark-only **OLED** theme (pure black canvas); **Aubergine Neutral** is now the default in both light and dark modes, and light mode offers only Aubergine Neutral and Legacy Slate. **v0.4.1** anchors the Settings heading to the right edge of its row, opposite the Back button. Automated checks pass: TypeScript compile, the Vitest unit suite, the production build with manifest guard, and the Playwright e2e suite against the installed Brave.
+v1 is implemented as a pure Brave extension built with TypeScript, WXT, and React, converting locally with FFmpeg.wasm (two-pass palette) and gifsicle.wasm in an offscreen document. v0.2 added light/dark popup appearance that follows Brave by default (Aubergine palette, Berry warning, icon-only monitor/sun/moon Appearance toggle). **v0.3.0 added an in-popup Settings screen** behind a header gear: pick one of three theme palettes, set the gifsicle lossy level (15–30), and set the frame-rate cap for each quality preset. **v0.3.1** restored Legacy Slate's original blue accent and moved the `LOCAL ONLY` badge beside the title/version on the left, giving the header controls clear space on the right. **v0.4.0** retires the Aubergine palette theme and adds a dark-only **OLED** theme (pure black canvas); **Aubergine Neutral** is now the default in both light and dark modes, and light mode offers only Aubergine Neutral and Legacy Slate. **v0.4.1** anchors the Settings heading to the right edge of its row, opposite the Back button. **v0.4.2** renames the extension from XGif to **PryGif** (manifest, toolbar tooltip, popup title/header, and user-facing messages); internal keys and the `xgif-` download prefix are unchanged. **v0.4.3** shortens the media picker's `X GIF` label to `GIF`, matching `Video`. Automated checks pass: TypeScript compile, the Vitest unit suite, the production build with manifest guard, and the Playwright e2e suite against the installed Brave.
 
 **Manual smoke in real, logged-in Brave:** after loading the production build in their logged-in Brave, the user tried it and reported it working (informal pass; not every edge case on the full checklist—multi-media picker, >60 s warning, every preset, cancel, etc.—was individually confirmed by hand). Automated unit/e2e tests cover the underlying logic and flows; see `docs/decisions.md`.
 
 ## The idea in one breath
 
-Scroll X, open the post with a video or GIF, click XGif in the toolbar, confirm, and get the file.
+Scroll X, open the post with a video or GIF, click PryGif in the toolbar, confirm, and get the file.
 
 - Videos download at the highest available quality and convert to GIFs.
 - X "GIF" posts, which are really silent looping videos, also come out as true `.gif` files.
@@ -39,14 +39,14 @@ npm.cmd run fixtures:e2e     # cache the e2e sample MP4 (one-time download)
 npm.cmd run test:e2e         # e2e build + Playwright against installed Brave
 ```
 
-To try the production build in Brave: run `npm run build`, then `npm run verify:manifest`, open `brave://extensions`, turn on Developer mode, and load `.output/chrome-mv3` unpacked. The current version (`0.4.1` now) is shown both on `brave://extensions` and in the popup header (`v0.4.1`). Version lives only in `package.json`; bump it with `npm.cmd version patch --no-git-tag-version` (or `minor`/`major`), rebuild, and reload the extension.
+To try the production build in Brave: run `npm run build`, then `npm run verify:manifest`, open `brave://extensions`, turn on Developer mode, and load `.output/chrome-mv3` unpacked. The current version (`0.4.3` now) is shown both on `brave://extensions` and in the popup header (`v0.4.3`). Version lives only in `package.json`; bump it with `npm.cmd version patch --no-git-tag-version` (or `minor`/`major`), rebuild, and reload the extension.
 
 `npm run test:e2e` writes an E2E variant into `.output/chrome-mv3` (adds `http://127.0.0.1/*` host access and a test bridge page); run `npm run build && npm run verify:manifest` afterward so the production build is what remains there. `public/ffmpeg/` and `public/gifsicle-worker.js` are generated, gitignored engine assets copied during the build (`npm run prepare:assets`).
 
 ## Docs
 
 - [Product brief](docs/product-brief.md): the manual workflow being replaced, known requirements, and open questions.
-- [Design](docs/superpowers/specs/2026-12-31-xgif-design.md): the approved technical design for XGif.
+- [Design](docs/superpowers/specs/2026-12-31-xgif-design.md): the approved technical design (written before the rename as XGif).
 - [Implementation plan](docs/superpowers/plans/2026-12-31-xgif-implementation.md): task-by-task build plan for v1.
 - [Popup theme design](docs/superpowers/specs/2026-12-31-popup-theme-design.md) and [plan](docs/superpowers/plans/2026-12-31-popup-theme.md): the light/dark theme behavior and build steps.
 - [Settings design](docs/superpowers/specs/2026-12-31-settings-design.md) and [plan](docs/superpowers/plans/2026-12-31-settings.md): the in-popup Settings screen, theme palettes, lossy level, per-preset FPS caps, and per-job conversion snapshots.
