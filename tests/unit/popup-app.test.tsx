@@ -1,0 +1,690 @@
+import '@testing-library/jest-dom/vitest';
+import { StrictMode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STATE_STORAGE_KEY } from '../../lib/jobs/state';
+import type { JobRecord, JobState, MediaItem } from '../../lib/types';
+
+type StorageListener = (
+  changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
+  areaName: string,
+) => void;
+
+type SentMessage = { type: string; [key: string]: unknown };
+
+const { fakeBrowser, storageListeners } = vi.hoisted(() => {
+  const listeners = new Set<StorageListener>();
+  const browser = {
+    tabs: {
+      query: vi.fn<
+        (queryInfo: { active: boolean; currentWindow: boolean }) => Promise<
+          Array<{ id?: number; url?: string }>
+        >
+      >(),
+      sendMessage: vi.fn<(tabId: number, message: unknown) => Promise<unknown>>(),
+    },
+    runtime: {
+      sendMessage: vi.fn<(message: SentMessage) => Promise<unknown>>(),
+    },
+    storage: {
+      local: {
+        get: vi.fn<(key: string) => Promise<Record<string, unknown>>>(),
+      },
+      onChanged: {
+        addListener: vi.fn<(listener: StorageListener) => void>(),
+        removeListener: vi.fn<(listener: StorageListener) => void>(),
+      },
+    },
+  };
+  return { fakeBrowser: browser, storageListeners: listeners };
+});
+
+vi.mock('wxt/browser', () => ({ browser: fakeBrowser }));
+
+// Imported after the mock so App and lib/jobs/state use the fake browser.
+import App from '../../entrypoints/popup/App';
+
+const STATUS_ID = '2137645386617749792';
+const PAGE_URL = `https://x.com/alice/status/${STATUS_ID}`;
+const FILENAME = 'xgif-2026-12-31_14-05-32.gif';
+
+const VIDEO: MediaItem = {
+  id: 'media-video',
+  kind: 'video',
+  durationMs: 4500,
+  width: 704,
+  height: 1248,
+  thumbnailUrl: 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/thumb.jpg',
+  variants: [
+    {
+      url: 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/704x1248/high.mp4',
+      bitrate: 2176000,
+      width: 704,
+      height: 1248,
+      contentType: 'video/mp4',
+    },
+  ],
+};
+
+const GIF: MediaItem = {
+  id: 'media-gif',
+  kind: 'animated_gif',
+  durationMs: 3500,
+  width: 480,
+  height: 382,
+  thumbnailUrl: 'https://pbs.twimg.com/tweet_video_thumb/2/pu/img/thumb.jpg',
+  variants: [
+    {
+      url: 'https://video.twimg.com/tweet_video/abc.mp4',
+      bitrate: 0,
+      width: 480,
+      height: 382,
+      contentType: 'video/mp4',
+    },
+  ],
+};
+
+function makeJob(state: JobState, overrides: Partial<JobRecord> = {}): JobRecord {
+  return {
+    id: 'job-1',
+    schemaVersion: 1,
+    statusId: STATUS_ID,
+    preset: 'match-source',
+    media: VIDEO,
+    state,
+    createdAt: 1000,
+    updatedAt: 2000,
+    filename: FILENAME,
+    ...overrides,
+  };
+}
+
+function stateWith(jobs: JobRecord[], lastPreset = 'match-source') {
+  return { version: 1, lastPreset, jobs };
+}
+
+function found(media: MediaItem[] = [VIDEO]) {
+  return { ok: true, statusId: STATUS_ID, status: 'found', media };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function emitStorage(
+  changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
+  areaName = 'local',
+) {
+  act(() => {
+    for (const listener of [...storageListeners]) listener(changes, areaName);
+  });
+}
+
+function emitState(newValue: unknown, areaName = 'local') {
+  emitStorage({ [STATE_STORAGE_KEY]: { newValue } }, areaName);
+}
+
+function sentMessages(type?: string): SentMessage[] {
+  const messages = fakeBrowser.runtime.sendMessage.mock.calls.map(([message]) => message);
+  return type === undefined ? messages : messages.filter(message => message.type === type);
+}
+
+beforeEach(() => {
+  storageListeners.clear();
+  fakeBrowser.storage.onChanged.addListener.mockReset().mockImplementation(listener => {
+    storageListeners.add(listener);
+  });
+  fakeBrowser.storage.onChanged.removeListener.mockReset().mockImplementation(listener => {
+    storageListeners.delete(listener);
+  });
+  fakeBrowser.storage.local.get.mockReset().mockResolvedValue({});
+  fakeBrowser.tabs.query
+    .mockReset()
+    .mockResolvedValue([{ id: 42, url: PAGE_URL }]);
+  fakeBrowser.tabs.sendMessage.mockReset().mockResolvedValue(found());
+  fakeBrowser.runtime.sendMessage.mockReset().mockImplementation(async message => {
+    if (message.type === 'XGIF_SET_PRESET') return { ok: true };
+    if (message.type === 'XGIF_RECONCILE') return { ok: true };
+    return { ok: false, error: `Unexpected message: ${message.type}` };
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('App unsupported pages', () => {
+  it('shows the scope notice without extracting on a non-post page', async () => {
+    fakeBrowser.tabs.query.mockResolvedValue([{ id: 42, url: 'https://x.com/home' }]);
+    render(<App />);
+
+    expect(await screen.findByText('Open a focused X post first.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+    expect(fakeBrowser.tabs.sendMessage).not.toHaveBeenCalled();
+    expect(sentMessages()).toEqual([]);
+    expect(storageListeners.size).toBe(1);
+
+    cleanup();
+    expect(storageListeners.size).toBe(0);
+  });
+
+  it('treats a tab without a numeric id as unsupported and still shows the last job', async () => {
+    fakeBrowser.tabs.query.mockResolvedValue([{ url: PAGE_URL }]);
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('done', { downloadId: 3 })]),
+    });
+    render(<App />);
+
+    expect(await screen.findByText('Open a focused X post first.')).toBeInTheDocument();
+    expect(screen.getByText('Saved to Downloads')).toBeInTheDocument();
+    expect(fakeBrowser.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('treats a failed tab query as unsupported', async () => {
+    fakeBrowser.tabs.query.mockRejectedValue(new Error('tabs unavailable'));
+    render(<App />);
+
+    expect(await screen.findByText('Open a focused X post first.')).toBeInTheDocument();
+    expect(fakeBrowser.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('App extraction', () => {
+  it('shows reading state, then found media with the remembered preset', async () => {
+    const extract = deferred<unknown>();
+    fakeBrowser.tabs.sendMessage.mockReturnValue(extract.promise);
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([], 'compact'),
+    });
+    render(<App />);
+
+    expect(await screen.findByText('Reading the post…')).toBeInTheDocument();
+    expect(screen.getByText('@alice')).toBeInTheDocument();
+    expect(screen.getByText(`status ${STATUS_ID}`)).toBeInTheDocument();
+    expect(fakeBrowser.tabs.sendMessage).toHaveBeenCalledWith(42, {
+      type: 'XGIF_EXTRACT',
+      statusId: STATUS_ID,
+    });
+
+    await act(async () => {
+      extract.resolve(found([VIDEO, GIF]));
+    });
+
+    expect(await screen.findByText('Found 2 video/GIF items')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Video/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /X GIF/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeEnabled();
+  });
+
+  it('sends extraction once when mounted in StrictMode', async () => {
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+
+    expect(await screen.findByText('Found 1 video/GIF item')).toBeInTheDocument();
+    expect(fakeBrowser.tabs.sendMessage).toHaveBeenCalledTimes(1);
+    expect(storageListeners.size).toBe(1);
+  });
+
+  it('shows reload guidance with the error detail when the relay cannot be reached', async () => {
+    fakeBrowser.tabs.sendMessage.mockRejectedValue(
+      new Error('Could not establish connection. Receiving end does not exist.'),
+    );
+    render(<App />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      "XGif couldn't read this page. Reload the post once, then try again. (Could not establish connection. Receiving end does not exist.)",
+    );
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+  });
+
+  it('shows reload guidance when the relay responds ok:false', async () => {
+    fakeBrowser.tabs.sendMessage.mockResolvedValue({ ok: false, error: 'Extraction failed.' });
+    render(<App />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      "XGif couldn't read this page. Reload the post once, then try again. (Extraction failed.)",
+    );
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+  });
+
+  it('shows plain reload guidance for a malformed or missing extract response', async () => {
+    fakeBrowser.tabs.sendMessage.mockResolvedValue(undefined);
+    render(<App />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      "XGif couldn't read this page. Reload the post once, then try again.",
+    );
+    expect(alert.textContent).not.toContain('(');
+  });
+
+  it('leaves hook-missing and not-found responses to PopupView', async () => {
+    fakeBrowser.tabs.sendMessage.mockResolvedValueOnce({
+      ok: true,
+      statusId: STATUS_ID,
+      status: 'hook-missing',
+      media: [],
+    });
+    const first = render(<App />);
+    expect(
+      await screen.findByText(
+        "XGif couldn't read this page. Reload the post once, then click the XGif icon again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+    first.unmount();
+
+    fakeBrowser.tabs.sendMessage.mockResolvedValueOnce({
+      ok: true,
+      statusId: STATUS_ID,
+      status: 'not-found',
+      media: [],
+    });
+    render(<App />);
+    expect(
+      await screen.findByText(
+        "XGif couldn't read this post yet. Wait for the post to finish loading, then open XGif again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the no-media message for a seen post without video or GIF items', async () => {
+    fakeBrowser.tabs.sendMessage.mockResolvedValue({
+      ok: true,
+      statusId: STATUS_ID,
+      status: 'no-media',
+      media: [],
+    });
+    render(<App />);
+
+    expect(await screen.findByText('No video or GIF found in this post.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('App presets', () => {
+  it('updates the preset immediately, persists it, and ignores stale storage presets until confirmed', async () => {
+    const setPreset = deferred<unknown>();
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_SET_PRESET') return setPreset.promise;
+      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      return { ok: false, error: `Unexpected message: ${message.type}` };
+    });
+    render(<App />);
+
+    const balanced = await screen.findByRole('radio', { name: 'Balanced' });
+    const matchSource = screen.getByRole('radio', { name: 'Match source' });
+    expect(matchSource).toBeChecked();
+
+    fireEvent.click(balanced);
+    expect(balanced).toBeChecked();
+    expect(fakeBrowser.runtime.sendMessage).toHaveBeenCalledWith({
+      type: 'XGIF_SET_PRESET',
+      preset: 'balanced',
+    });
+
+    // A job-progress storage write carrying the old preset must not revert the pending choice.
+    emitState(stateWith([makeJob('converting')], 'match-source'));
+    expect(balanced).toBeChecked();
+
+    // The storage event carrying the persisted preset confirms it.
+    emitState(stateWith([makeJob('converting')], 'balanced'));
+    await act(async () => {
+      setPreset.resolve({ ok: true });
+    });
+    expect(balanced).toBeChecked();
+  });
+
+  it('falls back to the persisted preset when persisting fails, without surfacing an error', async () => {
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_SET_PRESET') return { ok: false, error: 'Preset rejected.' };
+      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      return { ok: false, error: `Unexpected message: ${message.type}` };
+    });
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([], 'balanced'),
+    });
+    render(<App />);
+
+    const compact = await screen.findByRole('radio', { name: 'Compact' });
+    const balanced = screen.getByRole('radio', { name: 'Balanced' });
+    expect(balanced).toBeChecked();
+
+    fireEvent.click(compact);
+    expect(compact).toBeChecked();
+    await waitFor(() => expect(balanced).toBeChecked());
+    expect(compact).not.toBeChecked();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reverts the preset when the background message rejects', async () => {
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_SET_PRESET') throw new Error('worker unavailable');
+      if (message.type === 'XGIF_RECONCILE') return { ok: true };
+      return { ok: false, error: `Unexpected message: ${message.type}` };
+    });
+    render(<App />);
+
+    const compact = await screen.findByRole('radio', { name: 'Compact' });
+    fireEvent.click(compact);
+    expect(compact).toBeChecked();
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Match source' })).toBeChecked(),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('App grab and job actions', () => {
+  it('starts a job with the selected media and preset, then follows storage updates', async () => {
+    const start = deferred<unknown>();
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      switch (message.type) {
+        case 'XGIF_START_JOB':
+          return start.promise;
+        case 'XGIF_RECONCILE':
+        case 'XGIF_CANCEL_JOB':
+        case 'XGIF_SHOW_IN_FOLDER':
+          return { ok: true };
+        case 'XGIF_DISMISS_JOB':
+          return { ok: false, error: 'The job could not be found.' };
+        default:
+          return { ok: true };
+      }
+    });
+    fakeBrowser.tabs.sendMessage.mockResolvedValue(found([VIDEO, GIF]));
+    render(<App />);
+
+    const gif = await screen.findByRole('radio', { name: /X GIF/ });
+    fireEvent.click(gif);
+    expect(gif).toBeChecked();
+
+    const grab = screen.getByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(grab);
+    fireEvent.click(grab);
+    expect(grab).toBeDisabled();
+    expect(sentMessages('XGIF_START_JOB')).toEqual([
+      { type: 'XGIF_START_JOB', statusId: STATUS_ID, preset: 'match-source', media: GIF },
+    ]);
+
+    await act(async () => {
+      start.resolve({ ok: true, job: makeJob('queued') });
+    });
+
+    emitState(stateWith([makeJob('fetching')]));
+    expect(await screen.findByText('Converting…')).toBeInTheDocument();
+    expect(screen.getByText('XGif is still working on the previous GIF.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(sentMessages('XGIF_CANCEL_JOB')).toEqual([
+      { type: 'XGIF_CANCEL_JOB', jobId: 'job-1' },
+    ]);
+    await act(async () => {});
+
+    emitState(stateWith([makeJob('cancelled')]));
+    expect(await screen.findByText('Stopped')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Grab as GIF' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+
+    const doneJob = makeJob('done', {
+      downloadId: 9,
+      savedName: 'C:\\Users\\me\\Downloads\\xgif-2026-12-31_14-05-32.gif',
+      result: { bytes: 574_667 },
+    });
+    emitState(stateWith([doneJob]));
+    expect(await screen.findByText('Saved to Downloads')).toBeInTheDocument();
+    expect(screen.getByText(FILENAME)).toBeInTheDocument();
+    expect(screen.getByText('561.2 KB')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show in folder' }));
+    await waitFor(() =>
+      expect(sentMessages('XGIF_SHOW_IN_FOLDER')).toEqual([
+        { type: 'XGIF_SHOW_IN_FOLDER', jobId: 'job-1' },
+      ]),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The job could not be found.');
+
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_DISMISS_JOB') return { ok: true };
+      return { ok: true, message };
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() =>
+      expect(screen.queryByText('The job could not be found.')).not.toBeInTheDocument(),
+    );
+    expect(sentMessages('XGIF_DISMISS_JOB')).toHaveLength(2);
+  });
+
+  it('shows the background error when a grab is refused and re-enables Grab', async () => {
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_START_JOB') {
+        return { ok: false, code: 'failed', error: 'The selected media has no video variants.' };
+      }
+      return { ok: true };
+    });
+    render(<App />);
+
+    const grab = await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(grab);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The selected media has no video variants.',
+    );
+    expect(grab).toBeEnabled();
+    expect(sentMessages('XGIF_START_JOB')).toHaveLength(1);
+  });
+
+  it('shows a plain fallback and the error detail when starting the job throws', async () => {
+    fakeBrowser.runtime.sendMessage.mockRejectedValue(
+      new Error('The message port closed before a response was received.'),
+    );
+    render(<App />);
+
+    const grab = await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(grab);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The message port closed before a response was received.',
+    );
+    expect(grab).toBeEnabled();
+  });
+
+  it('clears the previous action error when a new grab starts', async () => {
+    let startCalls = 0;
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_START_JOB') {
+        startCalls += 1;
+        return startCalls === 1
+          ? { ok: false, code: 'failed', error: 'Could not start the conversion.' }
+          : { ok: true, job: makeJob('queued') };
+      }
+      return { ok: true };
+    });
+    render(<App />);
+
+    const grab = await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(grab);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start the conversion.');
+
+    const retry = deferred<unknown>();
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_START_JOB') return retry.promise;
+      return { ok: true };
+    });
+    fireEvent.click(grab);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+
+    await act(async () => {
+      retry.resolve({ ok: true, job: makeJob('queued') });
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('surfaces a failed cancel and clears it on a later successful cancel', async () => {
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('converting')]),
+    });
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_CANCEL_JOB') {
+        return { ok: false, error: 'The GIF is already being saved.' };
+      }
+      return { ok: true };
+    });
+    render(<App />);
+
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    fireEvent.click(cancel);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The GIF is already being saved.',
+    );
+
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'XGIF_CANCEL_JOB') return { ok: true };
+      return { ok: true };
+    });
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+});
+
+describe('App storage updates', () => {
+  it('ignores non-local areas and other keys, and resets when the stored key is removed', async () => {
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('done')], 'balanced'),
+    });
+    render(<App />);
+    expect(await screen.findByText('Saved to Downloads')).toBeInTheDocument();
+
+    emitState(stateWith([], 'compact'), 'sync');
+    emitStorage({ 'other.key': { newValue: { anything: true } } });
+    expect(screen.getByText('Saved to Downloads')).toBeInTheDocument();
+
+    emitStorage({ [STATE_STORAGE_KEY]: { oldValue: stateWith([makeJob('done')]) } });
+    await waitFor(() =>
+      expect(screen.queryByText('Saved to Downloads')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps a newer storage change that arrives while initial state is loading', async () => {
+    const stored = deferred<Record<string, unknown>>();
+    fakeBrowser.storage.local.get.mockReturnValue(stored.promise);
+    const extract = deferred<unknown>();
+    fakeBrowser.tabs.sendMessage.mockReturnValue(extract.promise);
+    render(<App />);
+
+    // The storage event lands before the initial read resolves.
+    await waitFor(() => expect(storageListeners.size).toBe(1));
+    emitState(stateWith([makeJob('converting')]));
+
+    await act(async () => {
+      stored.resolve({ [STATE_STORAGE_KEY]: stateWith([makeJob('done')]) });
+    });
+    expect(await screen.findByText('Reading the post…')).toBeInTheDocument();
+    expect(await screen.findByText('Converting…')).toBeInTheDocument();
+    expect(screen.queryByText('Saved to Downloads')).not.toBeInTheDocument();
+  });
+});
+
+describe('App reconcile nudges', () => {
+  it('nudges immediately on open and every 3 s while a job is active, then stops on unmount', async () => {
+    vi.useFakeTimers();
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('converting')]),
+    });
+    fakeBrowser.runtime.sendMessage.mockResolvedValue({ ok: true });
+    const { unmount } = render(<App />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const nudges = () => sentMessages('XGIF_RECONCILE');
+    expect(nudges()).toEqual([{ type: 'XGIF_RECONCILE' }]);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(nudges()).toHaveLength(2);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000);
+    });
+    expect(nudges()).toHaveLength(4);
+
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9000);
+    });
+    expect(nudges()).toHaveLength(4);
+    expect(storageListeners.size).toBe(0);
+  });
+
+  it('stops nudging once the job becomes terminal', async () => {
+    vi.useFakeTimers();
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('optimizing')]),
+    });
+    fakeBrowser.runtime.sendMessage.mockResolvedValue({ ok: true });
+    render(<App />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(2);
+
+    emitState(stateWith([makeJob('done', { downloadId: 1, result: { bytes: 10 } })]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9000);
+    });
+    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(2);
+  });
+
+  it('does not nudge without an active job and ignores nudge rejections', async () => {
+    vi.useFakeTimers();
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('error')]),
+    });
+    render(<App />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9000);
+    });
+    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(0);
+    cleanup();
+
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('saving')]),
+    });
+    fakeBrowser.runtime.sendMessage.mockRejectedValue(new Error('worker asleep'));
+    render(<App />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000);
+    });
+    expect(sentMessages('XGIF_RECONCILE')).toHaveLength(3);
+  });
+});
