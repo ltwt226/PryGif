@@ -1,34 +1,44 @@
 # XGif popup theme catalog
 
-> **Status:** source reference for the three palettes shipped in the popup's **Settings** screen since v0.3.0: **Aubergine** (default), **Aubergine Neutral**, and **Legacy Slate**. The token values below are the ones in `entrypoints/popup/style.css`.
+> **Status:** source reference for the three palettes shipped in the popup's **Settings** screen as of v0.4.0: **OLED** (dark only), **Aubergine Neutral** (default for both modes), and **Legacy Slate**. The token values below are the ones in `entrypoints/popup/style.css`.
 >
-> **Last updated:** 2026-12-31 · applies to popup **v0.3.1**
+> **Last updated:** 2026-12-31 · applies to popup **v0.4.0**
 
 ## How themes work
 
 - A theme is one complete set of the 25 `--xgif-*` tokens declared as
-  `light-dark(light, dark)` pairs in `entrypoints/popup/style.css`. Aubergine is
-  defined on `:root, [data-xgif-palette='aubergine']`; the other two are
-  `[data-xgif-palette='aubergine-neutral']` and
-  `[data-xgif-palette='legacy-slate']`.
+  `light-dark(light, dark)` pairs in `entrypoints/popup/style.css`.
+  - `:root, [data-xgif-palette='aubergine-neutral']` — Aubergine Neutral (default)
+  - `[data-xgif-palette='oled']` — OLED
+  - `[data-xgif-palette='legacy-slate']` — Legacy Slate
 - The **Browser / Light / Dark** control in the popup header chooses the
   *Appearance mode* (it sets `color-scheme`; Browser follows Brave via
   `prefers-color-scheme`). The **Theme** radios in Settings choose the palette.
-  The two are independent, so every theme defines **both** a light and a dark
-  value for every token.
-- The selected palette is stored in popup-local Web Storage under
-  `xgif.palette.v1`; the root attribute `data-xgif-palette` is set only for
-  non-default palettes. Selecting Aubergine clears both. `theme-boot.js` reads
-  the mode and palette keys before first paint.
+  The two are independent except that OLED is only offered in dark mode.
+- **Default: Aubergine Neutral in both modes.** The palette preference is one
+  shared value stored in popup-local Web Storage under `xgif.palette.v1`; only
+  non-default palettes (`oled`, `legacy-slate`) are stored. Missing, invalid, or
+  retired values (including the old `aubergine` ID) resolve to
+  `aubergine-neutral`. `data-xgif-palette` is always set on the root after boot
+  and initialization, including for the default, and `theme-boot.js` applies the
+  stored mode/palette before first paint.
+- **OLED is dark-only.** It appears in Theme only when the effective mode is
+  dark (Dark pinned, or Browser while `prefers-color-scheme: dark` matches).
+  - Light mode offers only **Aubergine Neutral** and **Legacy Slate**.
+  - If OLED is the stored preference and light mode is effective, it resolves to
+    Aubergine Neutral: the picker shows Neutral checked, OLED hidden, the note
+    `OLED is available in dark mode.`, and Neutral's light colors. Switching
+    back to dark restores OLED.
+  - OLED's CSS light column mirrors Aubergine Neutral's light tokens so this
+    fallback is automatic in CSS.
+- The old **Aubergine** theme (dark violet-black background) was retired in
+  v0.4.0 and replaced by OLED. Aubergine Neutral's dark background is `#0b0b0c`
+  and its light palette is the same violet-tinted paper it has always had.
 - Each palette's swatch preview is a nested element with its own
   `data-xgif-palette`, so it renders that palette's real tokens in the current
   mode even while another palette is active.
-- Entries below are dark-first because that is where the themes are judged most
-  often, but the light companion is included so each entry is complete.
-- Dark mode is where the theme identity shows most: background, surface tint,
-  accent, selection fill, and warning are what make one theme feel different
-  from another.
-- Theme IDs are stable kebab-case names used by `xgif.palette.v1` and the
+- Entries below are dark-first; each includes the light companion. Theme IDs
+  are stable kebab-case names used by `xgif.palette.v1` and the
   `THEME_PALETTES`/`THEME_PALETTE_LABELS` constants in `lib/theme.ts`.
 
 ### Contrast and validation rules
@@ -41,11 +51,11 @@ Every palette in this catalog keeps the popup contrast floors (and
 | Normal text on its background (ink, muted, placeholder/hint, warning, error, success, primary button normal/hover/active, disabled) | 4.5:1 |
 | Accent against background, surface, and accent-soft (selection border/bar, radio accent, focus ring) | 3:1 |
 | Dark `line-strong` against dark surface and background | 3:1 |
-| Accent hue family for purple/plum themes | hue 270–340°, saturation ≥ 0.30 |
+| Accent hue for purple/plum themes | hue 270–340°, saturation ≥ 0.30 |
+| Accent hue for Legacy Slate | hue 195–225°, saturation ≥ 0.50 |
 
-`error-*` and `success-ink` are status tokens and are normally shared across
-themes; `warning-*` is theme-specific (Aubergine uses Berry, Legacy Slate keeps
-yellow).
+`error-*` and `success-ink` are normally shared across themes; `warning-*` is
+theme-specific (Aubergine Neutral and OLED use Berry; Legacy Slate keeps yellow).
 
 ## Token reference
 
@@ -81,33 +91,33 @@ yellow).
 
 | Theme | Dark background | Dark surface | Dark accent | Dark selection fill | Dark warning fill / border / text |
 |---|---|---|---|---|---|
-| Aubergine | `#100d16` | `#181420` | `#a67cc0` | `#2a1d3a` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
-| Aubergine Neutral | `#0b0b0c` | `#181420` | `#a67cc0` | `#2a1d3a` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
+| OLED | `#000000` | `#0d0b12` | `#a67cc0` | `#241732` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
+| Aubergine Neutral (default) | `#0b0b0c` | `#181420` | `#a67cc0` | `#2a1d3a` | `#2e172a` / `#b2639a` / `#f3c8e3` (Berry) |
 | Legacy Slate | `#0f1419` | `#171e25` | `#6cb6ff` | `#15283d` | `#30260f` / `#c08a22` / `#ffd88a` (yellow) |
 
 ---
 
-## 1. Aubergine — current default
+## 1. OLED — dark only
 
-- **Theme ID:** `aubergine`
-- **Display name:** Aubergine
-- **Status:** Current default and selectable in Settings since v0.3.0 (palette unchanged since v0.2.2; v0.2.3–0.2.4 only changed the header controls/layout)
-- **Mood:** violet-tinted charcoal and plum. Every neutral (background, cards, borders, disabled fills, thumbnails) shares the same purple undertone as the muted purple accent.
-- **Dark mode:** deep violet-black background `#100d16`, violet-tinted surface `#181420`, soft lavender text `#ece8f5`, muted `#a79fb9`, plum accent `#a67cc0`, deep plum selection fill `#2a1d3a`, Berry warning `#2e172a` / `#b2639a` / `#f3c8e3`.
-- **Light mode:** violet-tinted paper background `#f6f3fa`, white surface, ink `#1a1524`, muted `#5d5470`, plum accent `#74358f`, pale plum selection fill `#f1e8f8`, pale Berry warning `#fbe9f3` / `#b85e99` / `#5a2148`.
+- **Theme ID:** `oled`
+- **Display name:** OLED
+- **Status:** Shipped and selectable in dark mode since v0.4.0; replaces the retired Aubergine theme. Not listed in light mode.
+- **Mood:** true-black canvas for OLED panels, with near-black violet cards and Aubergine's plum accent. Minimizes lit pixels while keeping the violet family.
+- **Dark mode:** pure black background `#000000`, near-black violet surface `#0d0b12`, ink `#ece8f5`, muted `#a79fb9`, lines `#2f283c` / `#6a5d83`, plum accent `#a67cc0`, deeper selection fill `#241732`, Berry warning `#2e172a` / `#b2639a` / `#f3c8e3`, darker disabled/secondary-hover/thumbnail fills.
+- **Light mode:** not offered. The CSS light column mirrors Aubergine Neutral's light tokens so that if OLED is stored while light mode is effectively active, the popup falls back to Aubergine Neutral automatically.
 
 ### Token pairs (copy-paste ready)
 
 ```css
-/* Theme: aubergine — current default (v0.2.2 through v0.2.4) */
---xgif-bg: light-dark(#f6f3fa, #100d16);
---xgif-surface: light-dark(#ffffff, #181420);
+/* Theme: oled — dark-only; light column mirrors Aubergine Neutral for fallback */
+--xgif-bg: light-dark(#f6f3fa, #000000);
+--xgif-surface: light-dark(#ffffff, #0d0b12);
 --xgif-ink: light-dark(#1a1524, #ece8f5);
 --xgif-muted: light-dark(#5d5470, #a79fb9);
 --xgif-line: light-dark(#ded7ea, #2f283c);
 --xgif-line-strong: light-dark(#b9afcf, #6a5d83);
 --xgif-accent: light-dark(#74358f, #a67cc0);
---xgif-accent-soft: light-dark(#f1e8f8, #2a1d3a);
+--xgif-accent-soft: light-dark(#f1e8f8, #241732);
 --xgif-warning-bg: light-dark(#fbe9f3, #2e172a);
 --xgif-warning-line: light-dark(#b85e99, #b2639a);
 --xgif-warning-ink: light-dark(#5a2148, #f3c8e3);
@@ -115,42 +125,40 @@ yellow).
 --xgif-error-bg: light-dark(#fdecea, #351c1c);
 --xgif-error-line: light-dark(#e3a29a, #97483f);
 --xgif-success-ink: light-dark(#0a6b38, #6fdc9d);
---xgif-disabled-bg: light-dark(#e3dced, #241f2f);
+--xgif-disabled-bg: light-dark(#e3dced, #1b1723);
 --xgif-disabled-ink: light-dark(#5d5470, #958da7);
 --xgif-primary-bg: light-dark(#1a1524, #ece8f5);
---xgif-primary-ink: light-dark(#ffffff, #100d16);
+--xgif-primary-ink: light-dark(#ffffff, #000000);
 --xgif-primary-hover-bg: light-dark(#2b2239, #d5cfe2);
 --xgif-primary-active-bg: light-dark(#100b18, #beb7ce);
---xgif-secondary-hover-bg: light-dark(#efebf5, #211c2b);
---xgif-thumb-bg: light-dark(#e6e0ef, #241e30);
---xgif-thumb-top: light-dark(#ede8f4, #2b2438);
---xgif-thumb-bottom: light-dark(#ddd6e8, #1f1929);
+--xgif-secondary-hover-bg: light-dark(#efebf5, #15121c);
+--xgif-thumb-bg: light-dark(#e6e0ef, #14111b);
+--xgif-thumb-top: light-dark(#ede8f4, #191521);
+--xgif-thumb-bottom: light-dark(#ddd6e8, #0f0d15);
 ```
 
-### Verified metrics (current palette test)
+### Verified metrics
 
-- Dark text pairs: minimum **5.07:1**; light: minimum **5.30:1**
-- Accent UI pairs: minimum **4.69:1** dark / **6.66:1** light
-- Dark `line-strong`: **3.02:1** on surface, **3.21:1** on background
-- Accent hue: **277.1°** dark / **282.0°** light; saturation 0.35 / 0.46 (purple family)
+- Dark text pairs: minimum **5.57:1** (disabled text); light fallback minimum **5.30:1**
+- Dark accent UI pairs: minimum **5.04:1** (accent on accent-soft); light fallback **6.66:1**
+- Dark `line-strong`: **3.27:1** on surface, **3.51:1** on background
+- Dark accent hue: **277.1°** / saturation **0.35**; light fallback **282.0°** / **0.46** (purple/plum family)
 
 ---
 
-## 2. Aubergine Neutral — neutral-black carbon copy
+## 2. Aubergine Neutral — default for both modes
 
 - **Theme ID:** `aubergine-neutral`
 - **Display name:** Aubergine Neutral
-- **Status:** Shipped and selectable in Settings since v0.3.0
-- **Relationship to Aubergine:** exact carbon copy of the Aubergine token set with **one dark token changed**:
-  - Dark `--xgif-bg`: `#0b0b0c` (near-neutral black) instead of `#100d16` (violet-black)
-  - Everything else is identical — including light mode, dark surface `#181420`, accent `#a67cc0`, selection `#2a1d3a`, Berry warning, error/success, controls, and thumbnails.
-- **Mood:** the same Aubergine cards and plum accent sitting on a neutral near-black canvas instead of a violet-tinted one. The violet tint is still visible in the surfaces and borders; the page background itself is neutral.
-- **When to use it:** for users who want the Aubergine accents but a more neutral/less purple-dark backdrop.
+- **Status:** Default palette for both modes since v0.4.0; selectable in Settings in both modes. Shipped as a selectable variant since v0.3.0.
+- **Mood:** violet-tinted cards and plum accents. The dark background is near-neutral near-black `#0b0b0c`, so the violet tint lives in the surfaces, borders, and controls rather than the canvas. Light mode is violet-tinted paper with white cards.
+- **Dark mode:** near-neutral near-black background `#0b0b0c`, violet-tinted surface `#181420`, soft lavender text `#ece8f5`, muted `#a79fb9`, plum accent `#a67cc0`, deep plum selection fill `#2a1d3a`, Berry warning `#2e172a` / `#b2639a` / `#f3c8e3`.
+- **Light mode:** violet-tinted paper background `#f6f3fa`, white surface, ink `#1a1524`, muted `#5d5470`, plum accent `#74358f`, pale plum selection fill `#f1e8f8`, pale Berry warning `#fbe9f3` / `#b85e99` / `#5a2148`.
 
 ### Token pairs (copy-paste ready)
 
 ```css
-/* Theme: aubergine-neutral — Aubergine with neutral-black dark background */
+/* Theme: aubergine-neutral — default palette for both modes */
 --xgif-bg: light-dark(#f6f3fa, #0b0b0c);
 --xgif-surface: light-dark(#ffffff, #181420);
 --xgif-ink: light-dark(#1a1524, #ece8f5);
@@ -178,23 +186,12 @@ yellow).
 --xgif-thumb-bottom: light-dark(#ddd6e8, #1f1929);
 ```
 
-### Contrast check for the neutral background
+### Verified metrics
 
-Changing only the dark background keeps every contrast pair valid and slightly
-improves the background-based ratios (2026-12-31 calculation; now covered by
-the multi-palette `theme-palette.test.ts` suite):
-
-| Pair | Aubergine dark | Aubergine Neutral dark |
-|---|---|---|
-| ink / bg | 15.97:1 | 16.33:1 |
-| muted / bg | 7.61:1 | 7.78:1 |
-| accent / bg | 5.74:1 | 5.87:1 |
-| line-strong / bg | 3.21:1 | 3.28:1 |
-| line-strong / surface | 3.02:1 | 3.02:1 (unchanged) |
-
-If a later theme needs neutral **surfaces** as well as a neutral background, that
-would be a separate theme; this entry intentionally keeps Aubergine's surfaces
-and accents untouched.
+- Text pairs: minimum **5.07:1** dark / **5.30:1** light
+- Accent UI pairs: minimum **4.69:1** dark / **6.66:1** light
+- Dark `line-strong`: **3.02:1** on surface, **3.28:1** on background
+- Accent hue: **277.1°** dark / **282.0°** light; saturation 0.35 / 0.46 (purple/plum family)
 
 ---
 
@@ -202,21 +199,11 @@ and accents untouched.
 
 - **Theme ID:** `legacy-slate`
 - **Display name:** Legacy Slate
-- **Status:** Shipped and selectable in Settings since v0.3.0; accent color restored to the original v0.2.0 blue in v0.3.1
-- **What it is:** the original **v0.2.0** popup palette, before v0.2.1 swapped
-  the accent to orchid-plum and v0.2.2 overhauled the theme to Aubergine + Berry.
-  It keeps the cool blue-grey neutrals, the original blue accent and pale-blue
-  selection fill, and the original yellow warning.
-- **Dark mode:** blue-grey background `#0f1419`, slate surface `#171e25`, cool
-  light text `#e8eef3`, muted `#a2b0bc`, light blue accent `#6cb6ff`, deep blue
-  selection fill `#15283d`, yellow warning `#30260f` / `#c08a22` / `#ffd88a`,
-  error fill `#351c1a` / border `#9a4a40` / text `#ffb4ab`.
-- **Light mode:** cool light grey background `#f6f7f8`, white surface, ink
-  `#0f1419`, muted `#536471`, blue accent `#0b63ce`, pale-blue selection
-  `#e8f1fd`, pale yellow warning `#fff6db` / `#d99a00` / `#5c3d00`.
-- **Blue accent and yellow warning are intentional here:** swapping the blue for
-  purple or the warning for Berry would make it a different theme rather than
-  Legacy Slate.
+- **Status:** Shipped and selectable in Settings since v0.3.0; accent restored to the original v0.2.0 blue in v0.3.1
+- **What it is:** the original **v0.2.0** popup palette, before v0.2.1 swapped the accent to orchid-plum and v0.2.2 overhauled the theme to Aubergine + Berry. It keeps the cool blue-grey neutrals, the original blue accent and pale-blue selection fill, and the original yellow warning.
+- **Dark mode:** blue-grey background `#0f1419`, slate surface `#171e25`, cool light text `#e8eef3`, muted `#a2b0bc`, light blue accent `#6cb6ff`, deep blue selection fill `#15283d`, yellow warning `#30260f` / `#c08a22` / `#ffd88a`, error fill `#351c1a` / border `#9a4a40` / text `#ffb4ab`.
+- **Light mode:** cool light grey background `#f6f7f8`, white surface, ink `#0f1419`, muted `#536471`, blue accent `#0b63ce`, pale-blue selection `#e8f1fd`, pale yellow warning `#fff6db` / `#d99a00` / `#5c3d00`.
+- **Blue accent and yellow warning are intentional here:** swapping the blue for purple or the warning for Berry would make it a different theme rather than Legacy Slate.
 
 ### Token pairs (copy-paste ready)
 
@@ -257,12 +244,11 @@ and accents untouched.
 - **v0.2.1:** swapped only those two accent tokens to orchid-plum
   (`#872e78` / `#e39cd3` and `#faebf6` / `#351d30`). That orchid version was the
   last pre-overhaul look and was catalogued as Legacy Slate through v0.3.0.
-- **v0.2.2 (overhaul):** replaced the full palette with Aubergine and the yellow
-  warning with Berry. Compared with Aubergine, 23 of the 25 tokens differ;
-  `--xgif-error-ink` and `--xgif-success-ink` are the same.
+- **v0.2.2 (overhaul):** introduced Aubergine and Berry; Legacy Slate was not
+  shipped again until optional palettes arrived in v0.3.0.
 - **v0.3.1:** restored Legacy Slate's blue accent and pale-blue selection fill to
   the v0.2.0 values; the other 23 tokens are unchanged.
-- **Metrics (v0.3.1 palette tests):** minimum text contrast **5.67:1** dark /
+- **Metrics (v0.3.1+ palette tests):** minimum text contrast **5.67:1** dark /
   **4.73:1** light; accent UI minimum **6.97:1** dark / **4.99:1** light; dark
   `line-strong` **3.10:1** on surface and **3.41:1** on background; accent hue
   **209.8°** dark / **212.9°** light, saturation 1.00 / 0.90. These meet the same
@@ -271,29 +257,43 @@ and accents untouched.
 
 ---
 
-## Theme picker behavior (implemented in v0.3.0)
+## Theme picker behavior (implemented v0.3.0; OLED and mode filtering v0.4.0)
 
-Settings offers the palettes above as native radios with live swatches. Keep
-these rules when touching palettes or adding another one:
+Settings offers the available palettes as native radios with live swatches.
+Keep these rules when touching palettes or adding another one:
 
 1. Keep the Appearance mode (Browser / Light / Dark) and the palette choice
    independent: mode controls `color-scheme`, palette controls the token pairs.
    Also keep the UI names distinct: **Appearance** in the header, **Theme** in
    Settings.
-2. Give each theme a stable ID and a complete light/dark pair for all 25 tokens;
+2. The palette list follows the effective mode:
+   - **dark** → OLED, Aubergine Neutral, Legacy Slate
+   - **light** → Aubergine Neutral, Legacy Slate
+   OLED is never rendered in light mode. Browser mode updates the list live from
+   `prefers-color-scheme`; switching the header Appearance control updates it via
+   the root `data-xgif-theme` attribute.
+3. There is one shared palette preference. `lib/theme.ts` exposes
+   `themePalettesForMode` and `resolveThemePaletteForMode`: light-mode OLED
+   resolves to `aubergine-neutral`, while Neutral and Legacy Slate apply in both
+   modes. In light mode, Settings shows `OLED is available in dark mode.` below
+   the existing mode note.
+4. Give each theme a stable ID and a complete light/dark pair for all 25 tokens;
    do not leave missing tokens to silently fall back to another theme. Preview
    swatches work because each palette block is selected by
-   `[data-xgif-palette='<id>']` and can be applied to a nested element.
-3. `tests/unit/theme-palette.test.ts` parses every palette block and enforces
+   `[data-xgif-palette='<id>']` and can be applied to a nested element. OLED's
+   light column mirrors Aubergine Neutral so light fallback works in CSS alone.
+5. `data-xgif-palette` is always set after boot/init, including for the default
+   `aubergine-neutral`; only non-default palettes are stored in
+   `xgif.palette.v1`. `public/theme-boot.js` duplicates the keys/attributes and
+   default fallback on purpose; `tests/unit/theme.test.ts` executes it against
+   the TypeScript constants.
+6. `tests/unit/theme-palette.test.ts` parses every palette block and enforces
    token completeness plus contrast floors (text ≥ 4.5:1, accent UI ≥ 3:1, dark
-   `line-strong` ≥ 3:1). `tests/unit/theme.test.ts` executes
-   `public/theme-boot.js` against the shared storage keys/attributes.
-4. Accent hue guards are per palette: Aubergine and Aubergine Neutral stay in the
-   purple/plum family (270–340°, saturation ≥ 0.30); Legacy Slate stays blue
-   (195–225°, saturation ≥ 0.50). A future theme with a different accent hue
-   needs its own explicit guard rather than weakening another theme's rule.
-5. To add a palette: add its ID and label to `THEME_PALETTES` /
+   `line-strong` ≥ 3:1), OLED's pure-black dark bg and Neutral-light mirroring,
+   and per-palette accent hue guards (OLED/Aubergine Neutral purple/plum
+   270–340° saturation ≥ 0.30; Legacy Slate blue 195–225° saturation ≥ 0.50).
+7. To add a palette: add its ID and label to `THEME_PALETTES` /
    `THEME_PALETTE_LABELS` in `lib/theme.ts`, add a full 25-token block in
-   `entrypoints/popup/style.css`, allow the ID for pre-paint application in
-   `public/theme-boot.js`, and extend the palette tests. The Settings picker
-   renders `THEME_PALETTES` automatically.
+   `entrypoints/popup/style.css`, update the mode lists/default/fallback and the
+   `public/theme-boot.js` allowlist, and extend palette/Settings tests. The
+   Settings picker renders the mode-filtered list automatically.

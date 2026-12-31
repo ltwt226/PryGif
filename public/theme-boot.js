@@ -5,10 +5,12 @@
     if (theme === 'light' || theme === 'dark') {
       document.documentElement.setAttribute('data-xgif-theme', theme);
     }
-    const palette = storage.getItem('xgif.palette.v1');
-    if (palette === 'aubergine-neutral' || palette === 'legacy-slate') {
-      document.documentElement.setAttribute('data-xgif-palette', palette);
-    }
+    const storedPalette = storage.getItem('xgif.palette.v1');
+    const palette =
+      storedPalette === 'oled' || storedPalette === 'legacy-slate'
+        ? storedPalette
+        : 'aubergine-neutral';
+    document.documentElement.setAttribute('data-xgif-palette', palette);
   } catch {
     // Storage may be unavailable; the CSS browser-theme defaults still apply.
   }

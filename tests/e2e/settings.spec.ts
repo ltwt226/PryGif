@@ -7,10 +7,12 @@ const PALETTE_STORAGE_KEY = 'xgif.palette.v1';
 const THEME_STORAGE_KEY = 'xgif.theme.v1';
 const SETTINGS_STORAGE_KEY = 'xgif.settings.v1';
 
-const AUBERGINE_DARK_BG = 'rgb(16, 13, 22)';
+const OLED_DARK_BG = 'rgb(0, 0, 0)';
 const NEUTRAL_DARK_BG = 'rgb(11, 11, 12)';
+const NEUTRAL_LIGHT_BG = 'rgb(246, 243, 250)';
 const LEGACY_DARK_BG = 'rgb(15, 20, 25)';
 const LEGACY_LIGHT_BG = 'rgb(246, 247, 248)';
+const OLED_LIGHT_NOTE = 'OLED is available in dark mode.';
 
 function profileDir(): string {
   const dir = test.info().outputPath('brave-profile');
@@ -37,7 +39,17 @@ function storedSettings(page: Page): Promise<unknown> {
   }, SETTINGS_STORAGE_KEY);
 }
 
-test('settings change theme palette, lossy level, and fps caps and persist', async () => {
+async function expectPopupToFit(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(() => ({
+      documentWidth: document.documentElement.scrollWidth,
+      documentHeight: document.documentElement.scrollHeight,
+      popupWidth: document.querySelector('.xgif-popup')?.getBoundingClientRect().width ?? 0,
+    })),
+  ).toEqual({ documentWidth: 380, documentHeight: 600, popupWidth: 380 });
+}
+
+test('settings manage dark-only OLED palette, Neutral default, lossy level, and fps caps', async () => {
   const { context, extensionId } = await launchWithExtension(profileDir());
   try {
     const page = await context.newPage();
@@ -48,83 +60,124 @@ test('settings change theme palette, lossy level, and fps caps and persist', asy
     const gear = page.getByRole('button', { name: 'Settings' });
     await expect(gear).toBeVisible();
     await expect(gear).toHaveAttribute('aria-pressed', 'false');
-    await expect.poll(() => background(page)).toBe(AUBERGINE_DARK_BG);
+    await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
+    expect(await rootAttribute(page, 'data-xgif-theme')).toBeNull();
 
     await gear.click();
     await expect(page.getByRole('heading', { level: 2, name: 'Settings' })).toBeVisible();
     await expect(gear).toHaveAttribute('aria-pressed', 'true');
 
     const themeGroup = page.getByRole('radiogroup', { name: 'Theme' });
+    const oledRadio = themeGroup.getByRole('radio', { name: 'OLED', exact: true });
+    const neutralRadio = themeGroup.getByRole('radio', { name: 'Aubergine Neutral' });
+    const legacyRadio = themeGroup.getByRole('radio', { name: 'Legacy Slate' });
     const slider = page.getByRole('slider', { name: 'Lossy compression' });
     const matchFps = page.getByRole('combobox', { name: 'Match source' });
     const balancedFps = page.getByRole('combobox', { name: 'Balanced' });
     const compactFps = page.getByRole('combobox', { name: 'Compact' });
     const appearance = page.getByRole('radiogroup', { name: 'Appearance' });
 
-    await expect(themeGroup.getByRole('radio', { name: 'Aubergine', exact: true })).toBeChecked();
+    // Dark default: all three palettes with Aubergine Neutral selected everywhere.
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(neutralRadio).toBeChecked();
+    await expect(oledRadio).not.toBeChecked();
+    await expect(legacyRadio).not.toBeChecked();
+    await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
+    await expect(page.getByText(OLED_LIGHT_NOTE)).toHaveCount(0);
     await expect(slider).toHaveValue('30');
     await expect(matchFps).toHaveValue('source');
     await expect(balancedFps).toHaveValue('15');
     await expect(compactFps).toHaveValue('15');
-    expect(
-      await page.evaluate(() => ({
-        documentWidth: document.documentElement.scrollWidth,
-        documentHeight: document.documentElement.scrollHeight,
-        popupWidth: document.querySelector('.xgif-popup')?.getBoundingClientRect().width ?? 0,
-      })),
-    ).toEqual({ documentWidth: 380, documentHeight: 600, popupWidth: 380 });
+    await expectPopupToFit(page);
 
-    // Palette applies live and is independent from the header Appearance mode.
-    await themeGroup.getByRole('radio', { name: 'Legacy Slate' }).check();
-    await expect(themeGroup.getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
-    await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('legacy-slate');
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('legacy-slate');
-    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
-
-    await page.emulateMedia({ colorScheme: 'light' });
-    await expect.poll(() => background(page)).toBe(LEGACY_LIGHT_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('legacy-slate');
-
-    await appearance.locator('label[title="Dark"]').click();
-    await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked();
-    await expect.poll(() => popupStorage(page, THEME_STORAGE_KEY)).toBe('dark');
-    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
-    await page.emulateMedia({ colorScheme: 'light' });
-    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
-
-    // Reload keeps palette and mode, and previews stay scoped to their own palette.
-    await page.reload();
-    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('legacy-slate');
-    expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
-
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await expect(themeGroup.getByRole('radio', { name: 'Legacy Slate' })).toBeChecked();
+    // OLED is selectable in dark and turns the canvas pure black; swatches stay scoped.
+    await oledRadio.check();
+    await expect(oledRadio).toBeChecked();
+    await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('oled');
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('oled');
+    await expect.poll(() => background(page)).toBe(OLED_DARK_BG);
     expect(
       await page.evaluate(() =>
         Object.fromEntries(
           Array.from(document.querySelectorAll('.xgif-palette-option'), option => {
             const name = option.querySelector('.xgif-palette-name')?.textContent ?? '';
-            const background = option.querySelector('.xgif-swatch-bg');
-            const accent = option.querySelector('.xgif-swatch-accent');
+            const backgroundSwatch = option.querySelector('.xgif-swatch-bg');
+            const accentSwatch = option.querySelector('.xgif-swatch-accent');
             return [
               name,
               {
-                background: background ? getComputedStyle(background).backgroundColor : null,
-                accent: accent ? getComputedStyle(accent).backgroundColor : null,
+                background: backgroundSwatch
+                  ? getComputedStyle(backgroundSwatch).backgroundColor
+                  : null,
+                accent: accentSwatch ? getComputedStyle(accentSwatch).backgroundColor : null,
               },
             ];
           }),
         ),
       ),
     ).toEqual({
-      Aubergine: { background: AUBERGINE_DARK_BG, accent: 'rgb(166, 124, 192)' },
+      OLED: { background: OLED_DARK_BG, accent: 'rgb(166, 124, 192)' },
       'Aubergine Neutral': { background: NEUTRAL_DARK_BG, accent: 'rgb(166, 124, 192)' },
       'Legacy Slate': { background: LEGACY_DARK_BG, accent: 'rgb(108, 182, 255)' },
     });
 
-    await themeGroup.getByRole('radio', { name: 'Aubergine Neutral' }).check();
-    await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('aubergine-neutral');
+    // Pinning Light hides OLED, checks Neutral, and shows Neutral's light colors.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await appearance.locator('label[title="Light"]').click();
+    await expect(appearance.getByRole('radio', { name: 'Light' })).toBeChecked();
+    await expect.poll(() => popupStorage(page, THEME_STORAGE_KEY)).toBe('light');
+    await expect(themeGroup.getByRole('radio')).toHaveCount(2);
+    await expect(oledRadio).toHaveCount(0);
+    await expect(neutralRadio).toBeChecked();
+    await expect(legacyRadio).not.toBeChecked();
+    await expect(page.getByText(OLED_LIGHT_NOTE)).toBeVisible();
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('oled');
+    expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBe('oled');
+    await expect.poll(() => background(page)).toBe(NEUTRAL_LIGHT_BG);
+    await expectPopupToFit(page);
+
+    // Back to Dark: OLED returns as the stored selection.
+    await appearance.locator('label[title="Dark"]').click();
+    await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(oledRadio).toBeChecked();
+    await expect(neutralRadio).not.toBeChecked();
+    await expect(page.getByText(OLED_LIGHT_NOTE)).toHaveCount(0);
+    await expect.poll(() => background(page)).toBe(OLED_DARK_BG);
+
+    // Reload with OLED stored + Dark pinned; boot applies both.
+    await page.reload();
+    await expect.poll(() => background(page)).toBe(OLED_DARK_BG);
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('oled');
+    expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
+    await gear.click();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(oledRadio).toBeChecked();
+
+    // Legacy Slate is shared across modes.
+    await legacyRadio.check();
+    await expect(legacyRadio).toBeChecked();
+    await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('legacy-slate');
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('legacy-slate');
+    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
+
+    await appearance.locator('label[title="Light"]').click();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(2);
+    await expect(legacyRadio).toBeChecked();
+    await expect(neutralRadio).not.toBeChecked();
+    await expect.poll(() => background(page)).toBe(LEGACY_LIGHT_BG);
+
+    await appearance.locator('label[title="Dark"]').click();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(legacyRadio).toBeChecked();
+    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
+
+    // Selecting the default Neutral clears the palette key and uses the Neutral dark background.
+    await neutralRadio.check();
+    await expect(neutralRadio).toBeChecked();
+    await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
 
     // Lossy slider: Home => 15, then seven ArrowRight steps => 22.
@@ -150,30 +203,40 @@ test('settings change theme palette, lossy level, and fps caps and persist', asy
     };
     await expect.poll(() => storedSettings(page)).toEqual(expectedCustom);
 
-    // Reload preserves every setting and still leaves the popup in the pinned dark mode.
+    // Reload preserves every setting and still leaves the popup in pinned Dark mode.
     await page.reload();
     await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
     await expect.poll(() => storedSettings(page)).toEqual(expectedCustom);
     expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
     expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
+    expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
 
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await expect(themeGroup.getByRole('radio', { name: 'Aubergine Neutral' })).toBeChecked();
+    await gear.click();
+    await expect(themeGroup.getByRole('radio')).toHaveCount(3);
+    await expect(neutralRadio).toBeChecked();
+    await expect(oledRadio).not.toBeChecked();
     await expect(slider).toHaveValue('22');
     await expect(matchFps).toHaveValue('30');
     await expect(balancedFps).toHaveValue('12');
     await expect(compactFps).toHaveValue('source');
 
-    // Restore defaults resets palette and conversion settings but not Appearance mode.
+    // Restore defaults resets a non-default palette to Neutral and conversion settings,
+    // without changing the pinned Appearance mode.
+    await legacyRadio.check();
+    await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBe('legacy-slate');
+    await expect.poll(() => background(page)).toBe(LEGACY_DARK_BG);
+
     await page.getByRole('button', { name: 'Restore defaults' }).click();
-    await expect(themeGroup.getByRole('radio', { name: 'Aubergine', exact: true })).toBeChecked();
+    await expect(neutralRadio).toBeChecked();
+    await expect(oledRadio).not.toBeChecked();
+    await expect(legacyRadio).not.toBeChecked();
     await expect(slider).toHaveValue('30');
     await expect(matchFps).toHaveValue('source');
     await expect(balancedFps).toHaveValue('15');
     await expect(compactFps).toHaveValue('15');
     await expect.poll(() => popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
-    await expect.poll(() => background(page)).toBe(AUBERGINE_DARK_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBeNull();
+    await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
     expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
     await expect.poll(() => popupStorage(page, THEME_STORAGE_KEY)).toBe('dark');
     await expect.poll(() => storedSettings(page)).toEqual({
@@ -188,8 +251,8 @@ test('settings change theme palette, lossy level, and fps caps and persist', asy
     await expect(gear).toHaveAttribute('aria-pressed', 'false');
 
     await page.reload();
-    await expect.poll(() => background(page)).toBe(AUBERGINE_DARK_BG);
-    expect(await rootAttribute(page, 'data-xgif-palette')).toBeNull();
+    await expect.poll(() => background(page)).toBe(NEUTRAL_DARK_BG);
+    expect(await rootAttribute(page, 'data-xgif-palette')).toBe('aubergine-neutral');
     expect(await rootAttribute(page, 'data-xgif-theme')).toBe('dark');
     expect(await popupStorage(page, PALETTE_STORAGE_KEY)).toBeNull();
     await expect.poll(() => storedSettings(page)).toEqual({

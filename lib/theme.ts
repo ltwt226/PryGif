@@ -1,18 +1,21 @@
+import { useEffect, useState } from 'react';
+
 export const THEME_PREFERENCES = ['browser', 'light', 'dark'] as const;
 
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
+export type EffectiveThemeMode = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'xgif.theme.v1';
 export const THEME_ROOT_ATTRIBUTE = 'data-xgif-theme';
 
-export const THEME_PALETTES = ['aubergine', 'aubergine-neutral', 'legacy-slate'] as const;
+export const THEME_PALETTES = ['oled', 'aubergine-neutral', 'legacy-slate'] as const;
 export type ThemePalette = (typeof THEME_PALETTES)[number];
 export const THEME_PALETTE_LABELS: Record<ThemePalette, string> = {
-  aubergine: 'Aubergine',
+  oled: 'OLED',
   'aubergine-neutral': 'Aubergine Neutral',
   'legacy-slate': 'Legacy Slate',
 };
-export const DEFAULT_THEME_PALETTE: ThemePalette = 'aubergine';
+export const DEFAULT_THEME_PALETTE: ThemePalette = 'aubergine-neutral';
 export const PALETTE_STORAGE_KEY = 'xgif.palette.v1';
 export const PALETTE_ROOT_ATTRIBUTE = 'data-xgif-palette';
 
@@ -90,6 +93,17 @@ export function normalizeThemePalette(value: unknown): ThemePalette {
   return isThemePalette(value) ? value : DEFAULT_THEME_PALETTE;
 }
 
+export function themePalettesForMode(mode: EffectiveThemeMode): readonly ThemePalette[] {
+  return mode === 'dark' ? ['oled', 'aubergine-neutral', 'legacy-slate'] : ['aubergine-neutral', 'legacy-slate'];
+}
+
+export function resolveThemePaletteForMode(
+  palette: ThemePalette,
+  mode: EffectiveThemeMode,
+): ThemePalette {
+  return mode === 'light' && palette === 'oled' ? 'aubergine-neutral' : palette;
+}
+
 export function readThemePalette(
   storage: ReadStorage | null = getPopupStorage(),
 ): ThemePalette {
@@ -122,11 +136,86 @@ export function applyThemePalette(
   root: HTMLElement | null = getRootElement(),
 ): void {
   if (root === null) return;
-  if (palette === DEFAULT_THEME_PALETTE) {
-    root.removeAttribute(PALETTE_ROOT_ATTRIBUTE);
-  } else {
-    root.setAttribute(PALETTE_ROOT_ATTRIBUTE, palette);
+  root.setAttribute(PALETTE_ROOT_ATTRIBUTE, palette);
+}
+
+export function prefersDarkColorScheme(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    );
+  } catch {
+    return false;
   }
+}
+
+export function readEffectiveThemeMode(root: HTMLElement | null = getRootElement()): EffectiveThemeMode {
+  try {
+    const applied = root?.getAttribute(THEME_ROOT_ATTRIBUTE);
+    if (applied === 'light' || applied === 'dark') return applied;
+  } catch {
+    // Fall through to the browser color-scheme preference.
+  }
+  return prefersDarkColorScheme() ? 'dark' : 'light';
+}
+
+export function useEffectiveThemeMode(): EffectiveThemeMode {
+  const [mode, setMode] = useState<EffectiveThemeMode>(() => readEffectiveThemeMode());
+
+  useEffect(() => {
+    const update = () => setMode(readEffectiveThemeMode());
+    let media: MediaQueryList | null = null;
+    try {
+      media =
+        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+    } catch {
+      media = null;
+    }
+
+    let observer: MutationObserver | null = null;
+    try {
+      if (
+        typeof MutationObserver !== 'undefined' &&
+        typeof document !== 'undefined' &&
+        document.documentElement
+      ) {
+        observer = new MutationObserver(update);
+        observer.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: [THEME_ROOT_ATTRIBUTE],
+        });
+      }
+    } catch {
+      observer = null;
+    }
+
+    const onChange = () => update();
+    if (media) {
+      if (typeof media.addEventListener === 'function') {
+        media.addEventListener('change', onChange);
+      } else if (typeof media.addListener === 'function') {
+        media.addListener(onChange);
+      }
+    }
+
+    update();
+    return () => {
+      observer?.disconnect();
+      if (media) {
+        if (typeof media.removeEventListener === 'function') {
+          media.removeEventListener('change', onChange);
+        } else if (typeof media.removeListener === 'function') {
+          media.removeListener(onChange);
+        }
+      }
+    };
+  }, []);
+
+  return mode;
 }
 
 export function initializeTheme(): ThemePreference {
