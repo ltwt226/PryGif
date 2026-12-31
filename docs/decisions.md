@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: Theme toggle uses icon-only controls (0.2.3)
+
+- **Browser / Light / Dark text is replaced by icons.** The header theme group is now icon-only: a monitor/display outline for Browser (follows the browser theme), a sun for Light, and a moon for Dark, drawn as 16px Lucide-style outline SVGs with `currentColor`. This supersedes the text labels of the 0.2.0 design; the radio group behavior, group label `Theme`, selected-state fill inversion, and focus outline are unchanged. Toggle width shrinks from ~135px to 94px (`28×26px` options inside the segmented frame).
+- **Accessibility is carried by labels and tooltips.** Each visually hidden native radio keeps an explicit accessible name — `Browser theme`, `Light theme`, `Dark theme` — and its wrapping label carries the same text as a `title` tooltip. Icons are `aria-hidden`. The 28×26px targets clear the 24px minimum. A monitor icon was chosen over a browser-window icon because it reads as “follows browser/system theme” next to sun and moon and stays legible at 16px; no text/icon mixing.
+- **Tests and version.** `theme-toggle.test.tsx` now asserts the icon-only options, accessible names, and tooltips; the Brave `theme.spec.ts` e2e checks the built popup has three empty-text icon options, 24px+ targets, keyboard focus, and persisted theme switching by tooltip label. Version bumped 0.2.2 → 0.2.3 (patch, UI polish). No behavior, storage, permission, or background changes.
+
 ## 2026-12-31: Aubergine palette with Berry warning (0.2.2)
 
 - **Full palette replaced with Aubergine.** The user reviewed three dark-first palette families in a browser mockup (Plum Smoke, Aubergine, Black Cherry) and chose Aubergine: violet-tinted surfaces and neutrals from one family, with a muted purple-plum accent. Dark: background `#100d16`, surface `#181420`, ink `#ece8f5`, muted `#a79fb9`, lines `#2f283c` / `#6a5d83`, accent `#a67cc0`, selected fill `#2a1d3a`. Light mirrors the same violet-tinted family: background `#f6f3fa`, ink `#1a1524`, muted `#5d5470`, accent `#74358f`, selected fill `#f1e8f8`. This supersedes the blue-grey neutrals, orchid accent, and separately-tweaked plum accent from 0.2.0/0.2.1; all surfaces, lines, thumbnails, buttons, and controls derive from the Aubergine family.

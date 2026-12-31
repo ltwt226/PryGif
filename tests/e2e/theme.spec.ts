@@ -7,7 +7,7 @@ const THEME_STORAGE_KEY = 'xgif.theme.v1';
 const LIGHT_BG = 'rgb(246, 243, 250)';
 const DARK_BG = 'rgb(16, 13, 22)';
 
-type ThemeName = 'Browser' | 'Light' | 'Dark';
+type ThemeName = 'Browser theme' | 'Light theme' | 'Dark theme';
 
 function profileDir(): string {
   const dir = test.info().outputPath('brave-profile');
@@ -24,7 +24,7 @@ function themeRadio(page: Page, name: ThemeName) {
 }
 
 function themeLabel(page: Page, name: ThemeName) {
-  return themeGroup(page).locator('label').filter({ hasText: name });
+  return themeGroup(page).locator(`label[title="${name}"]`);
 }
 
 function background(page: Page): Promise<string> {
@@ -41,7 +41,7 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
 
     const group = themeGroup(page);
     await expect(group).toBeVisible();
-    await expect(themeRadio(page, 'Browser')).toBeChecked();
+    await expect(themeRadio(page, 'Browser theme')).toBeChecked();
     await expect.poll(() => background(page)).toBe(DARK_BG);
     expect(
       await page.evaluate(async () => {
@@ -60,10 +60,26 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
           element => element.getBoundingClientRect().right,
         ),
       ),
+      options: Array.from(document.querySelectorAll('.xgif-theme-option'), element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          text: element.textContent?.trim() ?? '',
+          iconCount: element.querySelectorAll('svg[aria-hidden="true"]').length,
+          width: rect.width,
+          height: rect.height,
+        };
+      }),
     }));
     expect(layout.optionCount).toBe(3);
     expect(layout.documentWidth).toBeLessThanOrEqual(380);
     expect(layout.furthestOptionRight).toBeLessThanOrEqual(380);
+    expect(layout.options).toHaveLength(3);
+    for (const option of layout.options) {
+      expect(option.text).toBe('');
+      expect(option.iconCount).toBe(1);
+      expect(option.width).toBeGreaterThanOrEqual(24);
+      expect(option.height).toBeGreaterThanOrEqual(24);
+    }
 
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -91,10 +107,10 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
 
     await page.emulateMedia({ colorScheme: 'light' });
     await expect.poll(() => background(page)).toBe(LIGHT_BG);
-    await expect(themeRadio(page, 'Browser')).toBeChecked();
+    await expect(themeRadio(page, 'Browser theme')).toBeChecked();
 
-    await themeLabel(page, 'Dark').click();
-    await expect(themeRadio(page, 'Dark')).toBeChecked();
+    await themeLabel(page, 'Dark theme').click();
+    await expect(themeRadio(page, 'Dark theme')).toBeChecked();
     await expect
       .poll(() => page.evaluate(key => localStorage.getItem(key), THEME_STORAGE_KEY))
       .toBe('dark');
@@ -104,11 +120,11 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
 
     await page.reload();
     await expect(group).toBeVisible();
-    await expect(themeRadio(page, 'Dark')).toBeChecked();
+    await expect(themeRadio(page, 'Dark theme')).toBeChecked();
     await expect.poll(() => background(page)).toBe(DARK_BG);
 
-    await themeLabel(page, 'Light').click();
-    await expect(themeRadio(page, 'Light')).toBeChecked();
+    await themeLabel(page, 'Light theme').click();
+    await expect(themeRadio(page, 'Light theme')).toBeChecked();
     await expect
       .poll(() => page.evaluate(key => localStorage.getItem(key), THEME_STORAGE_KEY))
       .toBe('light');
@@ -117,11 +133,11 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
 
     await page.reload();
     await expect(group).toBeVisible();
-    await expect(themeRadio(page, 'Light')).toBeChecked();
+    await expect(themeRadio(page, 'Light theme')).toBeChecked();
     await expect.poll(() => background(page)).toBe(LIGHT_BG);
 
-    await themeLabel(page, 'Browser').click();
-    await expect(themeRadio(page, 'Browser')).toBeChecked();
+    await themeLabel(page, 'Browser theme').click();
+    await expect(themeRadio(page, 'Browser theme')).toBeChecked();
     await expect.poll(() => page.evaluate(key => localStorage.getItem(key), THEME_STORAGE_KEY)).toBeNull();
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect.poll(() => background(page)).toBe(DARK_BG);
@@ -131,7 +147,7 @@ test('popup theme follows Brave, remembers overrides, and fits the header', asyn
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.reload();
     await expect(group).toBeVisible();
-    await expect(themeRadio(page, 'Browser')).toBeChecked();
+    await expect(themeRadio(page, 'Browser theme')).toBeChecked();
     await expect.poll(() => background(page)).toBe(DARK_BG);
   } finally {
     await context.close();

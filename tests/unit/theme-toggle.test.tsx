@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeToggle } from '../../components/popup/ThemeToggle';
 import { THEME_ROOT_ATTRIBUTE, THEME_STORAGE_KEY } from '../../lib/theme';
 
+const BROWSER_THEME = 'Browser theme';
+const LIGHT_THEME = 'Light theme';
+const DARK_THEME = 'Dark theme';
+
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute(THEME_ROOT_ATTRIBUTE);
@@ -21,7 +25,7 @@ function themeGroup() {
 }
 
 describe('ThemeToggle', () => {
-  it('defaults to Browser with no stored preference', () => {
+  it('defaults to the browser-theme option with no stored preference', () => {
     render(<ThemeToggle />);
 
     const group = themeGroup();
@@ -30,9 +34,9 @@ describe('ThemeToggle', () => {
       'light',
       'dark',
     ]);
-    expect(within(group).getByRole('radio', { name: 'Browser' })).toBeChecked();
-    expect(within(group).getByRole('radio', { name: 'Light' })).not.toBeChecked();
-    expect(within(group).getByRole('radio', { name: 'Dark' })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: BROWSER_THEME })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: LIGHT_THEME })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: DARK_THEME })).not.toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBeNull();
   });
@@ -42,8 +46,8 @@ describe('ThemeToggle', () => {
     render(<ThemeToggle />);
 
     const group = themeGroup();
-    expect(within(group).getByRole('radio', { name: 'Dark' })).toBeChecked();
-    expect(within(group).getByRole('radio', { name: 'Browser' })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: DARK_THEME })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: BROWSER_THEME })).not.toBeChecked();
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
   });
 
@@ -51,18 +55,18 @@ describe('ThemeToggle', () => {
     render(<ThemeToggle />);
     const group = themeGroup();
 
-    fireEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
-    expect(within(group).getByRole('radio', { name: 'Dark' })).toBeChecked();
+    fireEvent.click(within(group).getByRole('radio', { name: DARK_THEME }));
+    expect(within(group).getByRole('radio', { name: DARK_THEME })).toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
 
-    fireEvent.click(within(group).getByRole('radio', { name: 'Light' }));
-    expect(within(group).getByRole('radio', { name: 'Light' })).toBeChecked();
+    fireEvent.click(within(group).getByRole('radio', { name: LIGHT_THEME }));
+    expect(within(group).getByRole('radio', { name: LIGHT_THEME })).toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('light');
 
-    fireEvent.click(within(group).getByRole('radio', { name: 'Browser' }));
-    expect(within(group).getByRole('radio', { name: 'Browser' })).toBeChecked();
+    fireEvent.click(within(group).getByRole('radio', { name: BROWSER_THEME }));
+    expect(within(group).getByRole('radio', { name: BROWSER_THEME })).toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBeNull();
   });
@@ -74,18 +78,26 @@ describe('ThemeToggle', () => {
     render(<ThemeToggle />);
     const group = themeGroup();
 
-    fireEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
+    fireEvent.click(within(group).getByRole('radio', { name: DARK_THEME }));
 
-    expect(within(group).getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: DARK_THEME })).toBeChecked();
     expect(document.documentElement.getAttribute(THEME_ROOT_ATTRIBUTE)).toBe('dark');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
   });
 
-  it('shows the hint for each option as its title', () => {
+  it('shows icon-only options with accessible names and tooltips', () => {
     render(<ThemeToggle />);
+    const group = themeGroup();
 
-    expect(screen.getByTitle('Follow browser theme')).toHaveTextContent('Browser');
-    expect(screen.getByTitle('Always use light theme')).toHaveTextContent('Light');
-    expect(screen.getByTitle('Always use dark theme')).toHaveTextContent('Dark');
+    for (const label of [BROWSER_THEME, LIGHT_THEME, DARK_THEME]) {
+      const radio = within(group).getByRole('radio', { name: label });
+      const option = radio.closest('label');
+      expect(option).not.toBeNull();
+      expect(option).toHaveAttribute('title', label);
+      expect(option?.textContent).toBe('');
+      const icons = option?.querySelectorAll('svg') ?? [];
+      expect(icons).toHaveLength(1);
+      expect(icons[0]).toHaveAttribute('aria-hidden', 'true');
+    }
   });
 });
