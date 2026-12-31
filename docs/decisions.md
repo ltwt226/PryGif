@@ -2,6 +2,10 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2026-12-31: New job results replace the previous notification
+
+- **Only the newest terminal job is kept; result notifications no longer stack.** Starting or finishing another grab replaces the previous "Saved to Downloads" / failure / cancelled card. Dismissing the latest result leaves no older notification to dismiss, and an older failure badge cannot resurface. `MAX_TERMINAL_JOBS` drops from 10 to 1: `pruneJobs` and `normalizeState` keep all non-terminal jobs plus only the newest terminal job, so legacy stacks collapse on the next load. Reason: the user reported that after downloading another GIF or video the older card stayed stacked underneath and had to be dismissed individually. No job history UI exists, so keeping older terminal records had no user-facing value. This supersedes the design's recommended "latest 10 terminal jobs" retention; non-terminal jobs are still retained unchanged for queue-readiness.
+
 ## 2026-12-31: Final review fix wave and user-reported manual smoke
 
 - **Final whole-branch review completed and fixed in one fix wave.** The reviewer found one Important issue (specific offscreen conversion errors were lost across service-worker suspension/startup reconcile) and eight Minor hardening items. Commit `71f7e47` addressed them (offscreen retains its error until reconcile consumes it; reconcile-completed saves set the done badge; `saving` jobs are protected from reconcile failure writes; longer status retry budget; busy-offscreen retry; validated media sanitization; queue-safe active-job selection; sender validation; background helpers/tests extracted; small hardening cleanups). The scoped re-review found all findings addressed with no new Critical/Important breakage.

@@ -1487,6 +1487,27 @@ describe('dismissJob', () => {
     }
   });
 
+  it('does not resurrect an older job after the newer result is dismissed', async () => {
+    const olderDone = jobAt('done', { id: 'older-done', createdAt: 1_000, downloadId: 11 });
+    const h = createHarness(stateWith([olderDone]));
+
+    const start = await h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: MEDIA,
+    });
+    expect(start.ok).toBe(true);
+    if (!start.ok) throw new Error('Expected start to succeed');
+
+    await h.coordinator.handleResult(start.job.id, RESULT);
+    expect(h.stored.jobs.map(job => job.id)).toEqual([start.job.id]);
+
+    const dismiss = await h.coordinator.dismissJob(start.job.id);
+    expect(dismiss).toEqual({ ok: true });
+    expect(h.stored.jobs).toEqual([]);
+    expect(h.lastBadge()).toBe('idle');
+  });
+
   it('recomputes the badge from the newest remaining job', async () => {
     const done = jobAt('done', { id: 'done-1', createdAt: 2_000 });
     const error = jobAt('error', {
