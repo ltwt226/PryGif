@@ -1,5 +1,23 @@
-import { isAllowedSourceUrlWithMode, isAllowedThumbnailUrl } from './site';
+import { isAllowedSourceUrl, isAllowedThumbnailUrl } from './site';
 import type { MediaItem, MediaVariant } from './types';
+
+/** Upper bound on variants kept per media item from untrusted page data. */
+export const MAX_VARIANTS_PER_MEDIA = 16;
+
+function variantPixelArea(variant: MediaVariant): number {
+  const width = typeof variant.width === 'number' && Number.isFinite(variant.width) && variant.width > 0
+    ? variant.width
+    : 0;
+  const height = typeof variant.height === 'number' && Number.isFinite(variant.height) && variant.height > 0
+    ? variant.height
+    : 0;
+  return width * height;
+}
+
+/** Best-first variant order: bitrate descending, then pixel area descending (stable otherwise). */
+export function compareMediaVariants(a: MediaVariant, b: MediaVariant): number {
+  return b.bitrate - a.bitrate || variantPixelArea(b) - variantPixelArea(a);
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -11,12 +29,12 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function sanitizeVariant(raw: unknown): MediaVariant | null {
+export function sanitizeMediaVariant(raw: unknown): MediaVariant | null {
   const variant = asRecord(raw);
   if (!variant) return null;
   if (
     typeof variant.url !== 'string' ||
-    !isAllowedSourceUrlWithMode(variant.url, false) ||
+    !isAllowedSourceUrl(variant.url) ||
     !isFiniteNumber(variant.bitrate) ||
     variant.bitrate < 0 ||
     (variant.contentType !== undefined && variant.contentType !== 'video/mp4')
@@ -50,11 +68,18 @@ export function sanitizeMediaItem(raw: unknown): MediaItem | null {
   if (!Array.isArray(media.variants) || media.variants.length === 0) return null;
 
   const variants: MediaVariant[] = [];
+  const seenUrls = new Set<string>();
   for (const rawVariant of media.variants) {
-    const variant = sanitizeVariant(rawVariant);
-    if (variant) variants.push(variant);
+    const variant = sanitizeMediaVariant(rawVariant);
+    if (!variant || seenUrls.has(variant.url)) continue;
+    seenUrls.add(variant.url);
+    variants.push(variant);
   }
   if (variants.length === 0) return null;
+  variants.sort(compareMediaVariants);
+  if (variants.length > MAX_VARIANTS_PER_MEDIA) {
+    variants.length = MAX_VARIANTS_PER_MEDIA;
+  }
 
   const item: MediaItem = { kind: media.kind, variants };
   if (media.id !== undefined) {

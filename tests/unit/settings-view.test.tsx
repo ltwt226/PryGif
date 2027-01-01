@@ -283,6 +283,23 @@ describe('SettingsView theme palette in light mode and Browser mode', () => {
     expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('teal-slate');
   });
 
+  it('commits Neutral when clicking the resolved checked radio while OLED is stored in light mode', () => {
+    setPinnedMode('light');
+    localStorage.setItem(PALETTE_STORAGE_KEY, 'oled');
+    applyThemePalette('oled');
+    renderSettings();
+
+    const neutral = within(themeGroup()).getByRole('radio', { name: 'Aubergine Neutral' });
+    expect(neutral).toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('oled');
+
+    fireEvent.click(neutral);
+
+    expect(neutral).toBeChecked();
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBeNull();
+    expect(document.documentElement.getAttribute(PALETTE_ROOT_ATTRIBUTE)).toBe('aubergine-neutral');
+  });
+
   it('follows Browser mode color-scheme changes live', () => {
     const media = stubMatchMedia(false);
     renderSettings();

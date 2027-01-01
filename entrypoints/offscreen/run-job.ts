@@ -29,7 +29,7 @@ const SOURCE_REJECTED_MESSAGE = 'No usable video or GIF source was found.';
 const FETCH_FAILED_MESSAGE = 'Could not download the video. Check your connection and try again.';
 const EMPTY_FETCH_MESSAGE = 'The downloaded video was empty.';
 const PROBE_FAILED_MESSAGE = 'Could not read video metadata.';
-const CONVERSION_FAILED_MESSAGE = 'Could not convert this video.';
+const CONVERSION_FAILED_MESSAGE = 'Could not convert this video. Try a smaller preset or try again.';
 const OPTIMIZE_FAILED_MESSAGE = 'Could not optimize this GIF.';
 
 export function toJobError(error: unknown): JobError {
@@ -157,13 +157,26 @@ async function outputEntryToBytes(entry: unknown): Promise<Uint8Array | null> {
   return null;
 }
 
+function toGifBlobPart(bytes: Uint8Array): BlobPart {
+  // Blob copies only the viewed bytes from a Uint8Array view, so no extra
+  // full-size copy is needed. The runtime bytes are ArrayBuffer-backed.
+  return bytes as Uint8Array<ArrayBuffer>;
+}
+
 async function optimizeGif(rawBytes: Uint8Array, lossy: number): Promise<Uint8Array> {
   // Always load the packaged classic worker from the extension, never the
   // wrapper's default Blob URL.
   gifsicle.tool.worker = () => runtimeUrl('gifsicle-worker.js');
 
   // The wrapper hangs on typed-array views; give it a standalone ArrayBuffer.
-  const inputBuffer = rawBytes.slice().buffer as ArrayBuffer;
+  // Reuse the existing buffer when the raw bytes already cover all of it;
+  // only partial views need a copied standalone buffer.
+  const inputBuffer =
+    rawBytes.buffer instanceof ArrayBuffer &&
+    rawBytes.byteOffset === 0 &&
+    rawBytes.byteLength === rawBytes.buffer.byteLength
+      ? rawBytes.buffer
+      : (rawBytes.slice().buffer as ArrayBuffer);
   let outputs: Awaited<ReturnType<typeof gifsicle.run>>;
   try {
     outputs = await gifsicle.run({
@@ -210,15 +223,18 @@ export async function runConversionJob(
     conversion,
     () => onPhase('converting'),
   );
+  // Capture the raw size before optimization so the raw GIF is not retained
+  // across the awaited optimizer alongside the final output.
+  const rawGifBytes = rawBytes.byteLength;
 
   onPhase('optimizing');
   const finalBytes = await optimizeGif(rawBytes, conversion.lossy);
 
-  const blobUrl = URL.createObjectURL(new Blob([new Uint8Array(finalBytes)], { type: 'image/gif' }));
+  const blobUrl = URL.createObjectURL(new Blob([toGifBlobPart(finalBytes)], { type: 'image/gif' }));
   return {
     blobUrl,
     bytes: finalBytes.byteLength,
-    rawGifBytes: rawBytes.byteLength,
+    rawGifBytes,
     outputWidth: plan.width,
     outputHeight: plan.height,
     durationSec: probe.durationSec,

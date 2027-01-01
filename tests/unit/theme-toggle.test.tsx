@@ -94,6 +94,7 @@ describe('ThemeToggle', () => {
       const option = radio.closest('label');
       expect(option).not.toBeNull();
       expect(option).toHaveAttribute('title', label);
+      expect(option).toHaveAttribute('data-label', label);
       expect(option?.textContent).toBe('');
       const icons = option?.querySelectorAll('svg') ?? [];
       expect(icons).toHaveLength(1);

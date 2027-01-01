@@ -95,6 +95,7 @@ export function ThemeToggle() {
             key={option.id}
             className={`prygif-theme-option${selected ? ' is-selected' : ''}`}
             title={option.label}
+            data-label={option.label}
           >
             <input
               type="radio"

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { canCancel } from '../../lib/jobs/state';
 import { formatBytes, type PopupActions } from '../../lib/popup/view';
 import type { JobRecord } from '../../lib/types';
@@ -30,7 +30,13 @@ function progressLabel(job: JobRecord): string {
   return job.state === 'optimizing' || job.state === 'saving' ? 'Optimizing…' : 'Converting…';
 }
 
-function JobBody({ job, actions }: JobCardProps): ReactElement {
+interface JobBodyProps {
+  job: JobRecord;
+  actions: JobCardProps['actions'];
+  onCancelFocusChange(focused: boolean): void;
+}
+
+function JobBody({ job, actions, onCancelFocusChange }: JobBodyProps): ReactElement {
   switch (job.state) {
     case 'done':
       return (
@@ -106,7 +112,12 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
               <button
                 type="button"
                 className="prygif-button prygif-button-secondary prygif-cancel-button"
-                onClick={() => actions.onCancel(job.id)}
+                onFocus={() => onCancelFocusChange(true)}
+                onBlur={() => onCancelFocusChange(false)}
+                onClick={() => {
+                  onCancelFocusChange(true);
+                  actions.onCancel(job.id);
+                }}
               >
                 Cancel
               </button>
@@ -119,10 +130,45 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
 }
 
 export function JobCard({ job, actions }: JobCardProps) {
+  const cardRef = useRef<HTMLElement>(null);
+  const previousJobRef = useRef(job);
+  const cancelHadFocusRef = useRef(false);
+
+  useEffect(() => {
+    const previous = previousJobRef.current;
+    previousJobRef.current = job;
+    const wasCancellable = canCancel(previous);
+    const isCancellable = canCancel(job);
+    if (!wasCancellable || isCancellable) {
+      if (isCancellable) cancelHadFocusRef.current = false;
+      return;
+    }
+    const cancelWasFocused = cancelHadFocusRef.current;
+    cancelHadFocusRef.current = false;
+    if (!cancelWasFocused) return;
+    // The focused Cancel button disappeared (job moved to saving/terminal).
+    // Keep keyboard users inside the job card instead of dropping to <body>.
+    const active = document.activeElement;
+    if (active === null || active === document.body) {
+      cardRef.current?.focus();
+    }
+  }, [job]);
+
   return (
-    <section className="prygif-job" aria-live="polite" aria-label="Current job">
+    <section
+      ref={cardRef}
+      className="prygif-job"
+      aria-label="Current job"
+      tabIndex={-1}
+    >
       <h2 className="prygif-job-heading">Current job</h2>
-      <JobBody job={job} actions={actions} />
+      <JobBody
+        job={job}
+        actions={actions}
+        onCancelFocusChange={focused => {
+          cancelHadFocusRef.current = focused;
+        }}
+      />
     </section>
   );
 }

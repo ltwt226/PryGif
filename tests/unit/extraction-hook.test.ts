@@ -298,4 +298,62 @@ describe('installPageHook', () => {
     expect(result).toMatchObject({ requestId: 'q-xhr', statusId: '500', seen: true });
     expect(result?.media).toHaveLength(1);
   });
+
+  it('does not accumulate XHR load listeners when a reused request has no load event', async () => {
+    const win = createPage();
+    let sendCount = 0;
+    class FakeXHR extends EventTarget {
+      status = 200;
+      responseType = '';
+      responseText = '';
+      response: unknown = null;
+      open(): void {}
+      send(): void {
+        sendCount += 1;
+        this.responseText = JSON.stringify({ data: { tweet: videoTweet('600') } });
+        if (sendCount === 2) this.dispatchEvent(new Event('load'));
+      }
+    }
+    Object.defineProperty(win, 'XMLHttpRequest', { value: FakeXHR, configurable: true });
+    const posted = capturePosted(win);
+    installPageHook(win);
+
+    const xhr = new win.XMLHttpRequest() as unknown as {
+      open(method: string, url: string): void;
+      send(body?: unknown): void;
+    };
+    // First request is abandoned before load; the same object is reused.
+    xhr.open('GET', '/i/api/graphql/test/TweetDetail');
+    xhr.send();
+    await flush();
+    xhr.open('GET', '/i/api/graphql/test/TweetDetail');
+    xhr.send();
+    await flush();
+
+    sendToHook(win, { channel: HOOK_CHANNEL, kind: 'query', requestId: 'q-reused', statusId: '600' });
+    const result = resultsFor(posted, 'q-reused')[0];
+    expect(result).toMatchObject({ seen: true });
+    expect(result?.diagnostics?.captureCount).toBe(1);
+  });
+
+  it('resolves a pending query even when the status is evicted later in the same ingest', async () => {
+    const win = createPage();
+    const focal = videoTweet('1000');
+    const others = Array.from({ length: 500 }, (_, index) => photoTweet(String(1001 + index)));
+    win.fetch = vi
+      .fn(() => Promise.resolve(jsonResponse({ data: { tweets: [focal, ...others] } })))
+      .mockName('fetch') as unknown as typeof fetch;
+    const posted = capturePosted(win);
+    installPageHook(win);
+
+    sendToHook(win, { channel: HOOK_CHANNEL, kind: 'query', requestId: 'q-evicted', statusId: '1000' });
+    expect(resultsFor(posted, 'q-evicted')).toHaveLength(0);
+
+    await win.fetch('https://x.com/i/api/graphql/test/TweetDetail');
+    await flush();
+
+    const result = resultsFor(posted, 'q-evicted')[0];
+    expect(result).toMatchObject({ statusId: '1000', seen: true });
+    expect(result?.media).toHaveLength(1);
+  });
 });

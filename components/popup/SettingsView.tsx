@@ -137,7 +137,18 @@ export function SettingsView({
           {availablePalettes.map(id => {
             const selected = selectedPalette === id;
             return (
-              <label key={id} className={`prygif-palette-option${selected ? ' is-selected' : ''}`}>
+              <label
+                key={id}
+                className={`prygif-palette-option${selected ? ' is-selected' : ''}`}
+                onClick={() => {
+                  // A checked native radio fires no change event. In light mode a
+                  // stored OLED preference resolves to the checked Neutral option,
+                  // so clicking it must still commit Neutral and clear OLED.
+                  if (selected && palette !== selectedPalette) {
+                    selectPalette(selectedPalette);
+                  }
+                }}
+              >
                 <input
                   type="radio"
                   name={`${baseId}-palette`}

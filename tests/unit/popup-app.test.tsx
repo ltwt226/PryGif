@@ -177,6 +177,26 @@ describe('App header', () => {
 
     expect(await screen.findByText('v7.8.9')).toBeInTheDocument();
   });
+
+  it('renders the header and Settings before initial tab and storage reads finish', async () => {
+    const tab = deferred<Array<{ id?: number; url?: string }>>();
+    const read = deferred<Record<string, unknown>>();
+    fakeBrowser.tabs.query.mockReturnValue(tab.promise);
+    fakeBrowser.storage.local.get.mockReturnValue(read.promise);
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: 'PryGif' })).toBeInTheDocument();
+    expect(screen.getByText('v7.8.9')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Lossy compression' })).toBeInTheDocument();
+
+    await act(async () => {
+      tab.resolve([{ id: 42, url: PAGE_URL }]);
+      read.resolve({});
+    });
+  });
 });
 
 describe('App settings', () => {
@@ -339,7 +359,7 @@ describe('App settings', () => {
     ).toEqual([22, 25]);
   });
 
-  it('clears a settings error when opening Settings again', async () => {
+  it('keeps a settings error after closing and reopening Settings until the next change', async () => {
     mockStoredSettings(CUSTOM_SETTINGS);
     fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
       if (message.type === 'PRYGIF_SET_SETTINGS') return { ok: false, error: 'nope' };
@@ -359,7 +379,142 @@ describe('App settings', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save settings. Please try again.');
+  });
+
+  it('keeps a settings failure that settles after Back and shows it on reopen', async () => {
+    mockStoredSettings(CUSTOM_SETTINGS);
+    const save = deferred<unknown>();
+    fakeBrowser.runtime.sendMessage.mockImplementation(message => {
+      if (message.type === 'PRYGIF_SET_SETTINGS') return save.promise;
+      if (message.type === 'PRYGIF_RECONCILE') return Promise.resolve({ ok: true });
+      return Promise.resolve({ ok: false, error: `Unexpected message: ${message.type}` });
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Balanced' }), {
+      target: { value: '10' },
+    });
+    expect(screen.getByRole('combobox', { name: 'Balanced' })).toHaveValue('10');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await act(async () => {
+      save.resolve({ ok: false, error: 'nope' });
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save settings. Please try again.');
+    expect(screen.getByRole('combobox', { name: 'Balanced' })).toHaveValue('source');
+  });
+
+  it('keeps an optimistic settings edit made before initial reads finish', async () => {
+    const read = deferred<Record<string, unknown>>();
+    fakeBrowser.storage.local.get.mockReturnValue(read.promise);
+    const save = deferred<unknown>();
+    fakeBrowser.runtime.sendMessage.mockImplementation(message => {
+      if (message.type === 'PRYGIF_SET_SETTINGS') return save.promise;
+      return Promise.resolve({ ok: true });
+    });
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const slider = screen.getByRole('slider', { name: 'Lossy compression' });
+    fireEvent.change(slider, { target: { value: '18' } });
+    expect(slider).toHaveValue('18');
+
+    await act(async () => {
+      read.resolve({});
+    });
+    expect(slider).toHaveValue('18');
+
+    await act(async () => {
+      save.resolve({ ok: true });
+    });
+  });
+
+  it('adopts a later storage change after a successful save emits no storage event', async () => {
+    const save = deferred<unknown>();
+    fakeBrowser.runtime.sendMessage.mockImplementation(message => {
+      if (message.type === 'PRYGIF_SET_SETTINGS') return save.promise;
+      return Promise.resolve({ ok: true });
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    const slider = screen.getByRole('slider', { name: 'Lossy compression' });
+    fireEvent.change(slider, { target: { value: '18' } });
+    await act(async () => {
+      save.resolve({ ok: true });
+    });
+    expect(slider).toHaveValue('18');
+
+    emitSettings(
+      storedSettings({
+        lossy: 19,
+        fpsCaps: { 'match-source': null, balanced: 15, compact: 12 },
+      }),
+    );
+    expect(slider).toHaveValue('19');
+  });
+
+  it('ignores stale settings confirmations while a newer change is in flight', async () => {
+    mockStoredSettings(CUSTOM_SETTINGS);
+    const first = deferred<unknown>();
+    const second = deferred<unknown>();
+    let calls = 0;
+    fakeBrowser.runtime.sendMessage.mockImplementation(message => {
+      if (message.type === 'PRYGIF_SET_SETTINGS') {
+        calls += 1;
+        return calls === 1 ? first.promise : second.promise;
+      }
+      if (message.type === 'PRYGIF_RECONCILE') return Promise.resolve({ ok: true });
+      return Promise.resolve({ ok: false, error: `Unexpected message: ${message.type}` });
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    const slider = screen.getByRole('slider', { name: 'Lossy compression' });
+    const balanced = screen.getByRole('combobox', { name: 'Balanced' });
+    fireEvent.change(slider, { target: { value: '27' } });
+    fireEvent.change(balanced, { target: { value: '10' } });
+    expect(sentMessages('PRYGIF_SET_SETTINGS')).toHaveLength(2);
+
+    emitSettings(
+      storedSettings({
+        lossy: 27,
+        fpsCaps: { 'match-source': 24, balanced: null, compact: 8 },
+      }),
+    );
+
+    expect(slider).toHaveValue('27');
+    expect(balanced).toHaveValue('10');
+
+    await act(async () => {
+      second.resolve({ ok: true });
+      first.resolve({ ok: true });
+    });
+    emitSettings(
+      storedSettings({
+        lossy: 27,
+        fpsCaps: { 'match-source': 24, balanced: 10, compact: 8 },
+      }),
+    );
+    expect(slider).toHaveValue('27');
+    expect(balanced).toHaveValue('10');
+
+    emitSettings(
+      storedSettings({
+        lossy: 17,
+        fpsCaps: { 'match-source': 30, balanced: 20, compact: 10 },
+      }),
+    );
+    expect(slider).toHaveValue('17');
+    expect(balanced).toHaveValue('20');
   });
 });
 
@@ -815,6 +970,26 @@ describe('App grab and job actions', () => {
     });
     fireEvent.click(cancel);
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('clears a stale action error when the displayed job state changes', async () => {
+    fakeBrowser.storage.local.get.mockResolvedValue({
+      [STATE_STORAGE_KEY]: stateWith([makeJob('optimizing')]),
+    });
+    fakeBrowser.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'PRYGIF_CANCEL_JOB') {
+        return { ok: false, error: 'The GIF is already being saved.' };
+      }
+      return { ok: true };
+    });
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The GIF is already being saved.');
+
+    emitState(stateWith([makeJob('done', { downloadId: 7, savedName: FILENAME })]));
+    expect(await screen.findByText('Saved to Downloads')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

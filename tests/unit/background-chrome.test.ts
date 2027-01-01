@@ -145,13 +145,30 @@ describe('getOffscreenProbe', () => {
     expect(probe).toEqual(ready);
     expect(calls).toBe(2);
 
-    const unavailable = await getOffscreenProbe({
+    let contextCalls = 0;
+    const retried = await getOffscreenProbe({
+      hasDocument: async () => {
+        contextCalls += 1;
+        if (contextCalls === 1) throw new Error('no contexts');
+        return true;
+      },
+      queryStatus: async () => ready,
+      now: clock.now,
+      wait: clock.wait,
+    });
+    expect(retried).toEqual(ready);
+    expect(contextCalls).toBe(2);
+
+    const stuckClock = createClock();
+    const neverResolves = await getOffscreenProbe({
       hasDocument: async () => {
         throw new Error('no contexts');
       },
       queryStatus: async () => ready,
+      now: stuckClock.now,
+      wait: stuckClock.wait,
     });
-    expect(unavailable).toBeNull();
+    expect(neverResolves).toEqual({ state: 'unresponsive' });
   });
 });
 

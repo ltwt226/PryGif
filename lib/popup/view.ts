@@ -29,7 +29,7 @@ export type ExtractionViewState =
 export type PopupPage = { supported: false } | { supported: true; handle: string; statusId: string };
 
 export interface PopupViewModel {
-  page: PopupPage;
+  page: PopupPage | null;
   extraction: ExtractionViewState;
   selectedMediaIndex: number;
   preset: PresetId;
@@ -74,7 +74,7 @@ export function getSelectedMedia(media: readonly MediaItem[], index: number): Me
 }
 
 export function isGrabDisabled(view: PopupViewModel): boolean {
-  if (!view.page.supported) return true;
+  if (view.page === null || !view.page.supported) return true;
   if (view.starting === true) return true;
   if (view.job !== null && isNonTerminal(view.job.state)) return true;
   const media = getFoundMedia(view.extraction);
@@ -83,4 +83,41 @@ export function isGrabDisabled(view: PopupViewModel): boolean {
 
 export function shouldNudgeReconcile(job: JobRecord | null): boolean {
   return job !== null && isNonTerminal(job.state);
+}
+
+/** Visible post-handle label; generic /i/web/status URLs have no real handle. */
+export function formatPostHandle(handle: string): string {
+  return handle === 'i/web' ? 'Post' : `@${handle}`;
+}
+
+function announcedFilename(job: JobRecord): string {
+  if (typeof job.savedName === 'string') {
+    const name = job.savedName.trim().split(/[\\/]/).pop() ?? '';
+    if (name.length > 0) return name;
+  }
+  return job.filename;
+}
+
+/** Text announced by the popup's persistent polite status region for the current job. */
+export function jobStatusAnnouncement(job: JobRecord | null): string {
+  if (job === null) return '';
+  switch (job.state) {
+    case 'queued':
+    case 'fetching':
+    case 'converting':
+      return 'Job status: Converting…';
+    case 'optimizing':
+    case 'saving':
+      return 'Job status: Optimizing…';
+    case 'done':
+      return `Job status: Saved to Downloads. ${announcedFilename(job)}`;
+    case 'error': {
+      const message = typeof job.error?.message === 'string' ? job.error.message.trim() : '';
+      return message.length > 0
+        ? `Job status: Couldn't create this GIF. ${message}`
+        : "Job status: Couldn't create this GIF";
+    }
+    case 'cancelled':
+      return 'Job status: Stopped. No file was saved.';
+  }
 }
