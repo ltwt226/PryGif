@@ -91,7 +91,7 @@ npm.cmd run prepare:assets  # copy FFmpeg.wasm and gifsicle worker into public/
 
 - `README.md`: public landing page — what PryGif is, popup screenshot, install links, features, privacy/permissions, contributing link, and license summary.
 - `CONTRIBUTING.md`: development setup, commands, release packaging, and the project docs index.
-- `docs/screenshots/popup.png`: 2× screenshot of the popup (default Aubergine Neutral dark appearance, sample post `@example`) embedded near the top of README; recapture if popup UI changes.
+- `docs/screenshots/popup-card.png`: 2× transparent-background screenshot of the popup (default Aubergine Neutral dark appearance, sample post `@example`, rounded card/shadow) embedded near the top of README; recapture under a new filename if the preview changes so GitHub's raw CDN does not serve a cached old image.
 - `INSTALL.md`: friend-facing install, update, uninstall, and troubleshooting guide for the release zip.
 - `LICENSE`: MIT license for PryGif's own code (`Copyright (c) 2027 PryGif contributors`).
 - `THIRD_PARTY_NOTICES.md` + `licenses/`: third-party component inventory and full license texts (FFmpeg core GPL-2.0-or-later, gifsicle GPL-2.0, MIT wrappers/React), included in every release zip.
