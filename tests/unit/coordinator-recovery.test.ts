@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { JobCoordinator, type BadgeState, type CoordinatorDeps } from '../../lib/jobs/coordinator';
-import type {
-  OffscreenProbe,
-  OffscreenRunResponse,
-  PipelineResult,
+import {
+  OFFSCREEN_BUSY_ERROR,
+  type OffscreenProbe,
+  type OffscreenRunResponse,
+  type PipelineResult,
 } from '../../lib/messages';
 import { createDefaultState } from '../../lib/jobs/state';
 import { DEFAULT_SETTINGS } from '../../lib/settings';
@@ -1619,6 +1620,211 @@ describe('showInFolder', () => {
     const response = await h.coordinator.showInFolder('done-1');
 
     expect(response).toEqual({ ok: false, error: 'download no longer exists' });
+  });
+});
+
+describe('dispatch and terminal cleanup races', () => {
+  const START_INPUT = { statusId: '123', preset: 'match-source' as const, media: MEDIA };
+
+  it('does not dispatch a job cancelled while ensureOffscreen is pending', async () => {
+    const h = createHarness();
+    const ensure = deferred<void>();
+    let ensureStarted!: () => void;
+    const ensureStartedPromise = new Promise<void>(resolve => {
+      ensureStarted = resolve;
+    });
+    h.mocks.ensureOffscreen.mockImplementationOnce(() => {
+      ensureStarted();
+      return ensure.promise;
+    });
+
+    const startPromise = h.coordinator.startJob(START_INPUT);
+    await ensureStartedPromise;
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+
+    const cancel = await h.coordinator.cancelJob('job-1');
+    expect(cancel).toEqual({ ok: true });
+
+    ensure.resolve();
+    const response = await startPromise;
+
+    expect(response.ok).toBe(false);
+    expect(h.mocks.runOffscreen).not.toHaveBeenCalled();
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'cancelled' });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(2);
+    expect(h.badgeCalls()).toEqual(['busy', 'idle']);
+  });
+
+  it('does not retry RUN for a job cancelled while replacing a busy offscreen document', async () => {
+    const h = createHarness();
+    const retryEnsure = deferred<void>();
+    let retryEnsureStarted!: () => void;
+    const retryEnsureStartedPromise = new Promise<void>(resolve => {
+      retryEnsureStarted = resolve;
+    });
+    h.mocks.runOffscreen.mockResolvedValueOnce({ ok: false, error: OFFSCREEN_BUSY_ERROR });
+    h.mocks.ensureOffscreen
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => {
+        retryEnsureStarted();
+        return retryEnsure.promise;
+      });
+
+    const startPromise = h.coordinator.startJob(START_INPUT);
+    await retryEnsureStartedPromise;
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+
+    const cancel = await h.coordinator.cancelJob('job-1');
+    expect(cancel).toEqual({ ok: true });
+
+    retryEnsure.resolve();
+    const response = await startPromise;
+
+    expect(response.ok).toBe(false);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'cancelled' });
+    expect(h.stored.jobs[0]).not.toHaveProperty('error');
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(3);
+    expect(h.badgeCalls()).toEqual(['busy', 'idle']);
+  });
+
+  it('waits for cancel cleanup before dispatching a new job', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'old-job' })]));
+    const closing = deferred<void>();
+    let closeStarted!: () => void;
+    const closeStartedPromise = new Promise<void>(resolve => {
+      closeStarted = resolve;
+    });
+    h.mocks.closeOffscreen.mockImplementationOnce(() => {
+      closeStarted();
+      return closing.promise;
+    });
+
+    const cancelPromise = h.coordinator.cancelJob('old-job');
+    await closeStartedPromise;
+    const startPromise = h.coordinator.startJob(START_INPUT);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    expect(h.mocks.runOffscreen).not.toHaveBeenCalled();
+    expect(h.stored.jobs.map(job => job.id)).toEqual(['old-job']);
+
+    closing.resolve();
+    await cancelPromise;
+    const response = await startPromise;
+
+    expect(response.ok).toBe(true);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+    expect(h.lastBadge()).toBe('busy');
+  });
+
+  it('waits for error cleanup before dispatching a new job', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'old-job' })]));
+    const closing = deferred<void>();
+    let closeStarted!: () => void;
+    const closeStartedPromise = new Promise<void>(resolve => {
+      closeStarted = resolve;
+    });
+    h.mocks.closeOffscreen.mockImplementationOnce(() => {
+      closeStarted();
+      return closing.promise;
+    });
+
+    const errorPromise = h.coordinator.handleError('old-job', {
+      code: 'conversion-failed',
+      message: 'Conversion failed.',
+    });
+    await closeStartedPromise;
+    const startPromise = h.coordinator.startJob(START_INPUT);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    expect(h.mocks.runOffscreen).not.toHaveBeenCalled();
+    expect(h.stored.jobs.map(job => job.id)).toEqual(['old-job']);
+
+    closing.resolve();
+    await errorPromise;
+    const response = await startPromise;
+
+    expect(response.ok).toBe(true);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+    expect(h.lastBadge()).toBe('busy');
+  });
+
+  it('waits for save-completion cleanup before dispatching a new job', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'old-job' })]));
+    const closing = deferred<void>();
+    let closeStarted!: () => void;
+    const closeStartedPromise = new Promise<void>(resolve => {
+      closeStarted = resolve;
+    });
+    h.mocks.closeOffscreen.mockImplementationOnce(() => {
+      closeStarted();
+      return closing.promise;
+    });
+
+    const resultPromise = h.coordinator.handleResult('old-job', RESULT);
+    await closeStartedPromise;
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'old-job', state: 'done' });
+
+    const startPromise = h.coordinator.startJob(START_INPUT);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    expect(h.mocks.runOffscreen).not.toHaveBeenCalled();
+    expect(h.stored.jobs.map(job => job.id)).toEqual(['old-job']);
+
+    closing.resolve();
+    await resultPromise;
+    const response = await startPromise;
+
+    expect(response.ok).toBe(true);
+    expect(h.mocks.runOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
+    expect(h.lastBadge()).toBe('busy');
+  });
+
+  it('does not restore a stale error badge when the job is dismissed during cleanup', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'old-job' })]));
+    const closing = deferred<void>();
+    let closeStarted!: () => void;
+    const closeStartedPromise = new Promise<void>(resolve => {
+      closeStarted = resolve;
+    });
+    h.mocks.closeOffscreen.mockImplementationOnce(() => {
+      closeStarted();
+      return closing.promise;
+    });
+
+    const errorPromise = h.coordinator.handleError('old-job', {
+      code: 'conversion-failed',
+      message: 'Conversion failed.',
+    });
+    await closeStartedPromise;
+
+    const dismiss = await h.coordinator.dismissJob('old-job');
+    expect(dismiss).toEqual({ ok: true });
+    expect(h.stored.jobs).toEqual([]);
+
+    closing.resolve();
+    await errorPromise;
+
+    expect(h.stored.jobs).toEqual([]);
+    expect(h.badgeCalls()).toEqual(['idle', 'idle']);
+  });
+
+  it('runs guarded cleanup when the saving state cannot be persisted', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'job-1' })]));
+    h.mocks.startDownload.mockImplementationOnce(async () => {
+      h.setStored(stateWith([jobAt('cancelled', { id: 'job-1' })]));
+      return 77;
+    });
+
+    await h.coordinator.handleResult('job-1', RESULT);
+
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'cancelled' });
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).toEqual(['idle']);
   });
 });
 

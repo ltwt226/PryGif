@@ -25,6 +25,9 @@ export default defineConfig({
       extension_pages:
         "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';",
     },
+    // CSS light-dark() needs Chromium 123; it also covers MAIN-world content
+    // scripts (111) and chrome.offscreen (109).
+    minimum_chrome_version: '123',
     action: {
       default_title: 'PryGif',
       // Brave/Chromium shows a generated letter placeholder in the toolbar

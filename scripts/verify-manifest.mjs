@@ -1,7 +1,7 @@
 // Build-time guard for the production MV3 manifest.
 // Reads .output/chrome-mv3/manifest.json and fails unless the built
 // extension matches the approved permission, host, and CSP contract.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +28,34 @@ const EXPECTED_CONTENT_SCRIPT_MATCHES = [
   'https://www.twitter.com/*',
 ];
 const EXPECTED_ICON_SIZES = ['16', '32', '48', '96', '128'];
+const EXPECTED_MIN_CHROME_VERSION = '123';
+const EXPECTED_MANIFEST_KEYS = [
+  'manifest_version',
+  'name',
+  'description',
+  'version',
+  'icons',
+  'permissions',
+  'host_permissions',
+  'content_security_policy',
+  'minimum_chrome_version',
+  'action',
+  'background',
+  'content_scripts',
+];
+const REQUIRED_RUNTIME_FILES = [
+  'background.js',
+  'popup.html',
+  'offscreen.html',
+  'theme-boot.js',
+  'gifsicle-worker.js',
+  'ffmpeg/ffmpeg-core.js',
+  'ffmpeg/ffmpeg-core.wasm',
+  'ffmpeg/worker.js',
+  'ffmpeg/const.js',
+  'ffmpeg/utils.js',
+  'ffmpeg/errors.js',
+];
 
 const errors = [];
 
@@ -209,9 +237,37 @@ check(
 checkIconMap('icons', manifest.icons);
 checkIconMap('action.default_icon', manifest.action?.default_icon);
 check(
-  typeof manifest.background?.service_worker === 'string' && manifest.background.service_worker.length > 0,
-  `background.service_worker must be set (got ${describe(manifest.background?.service_worker)})`,
+  manifest.background?.service_worker === 'background.js',
+  `background.service_worker must be "background.js" (got ${describe(manifest.background?.service_worker)})`,
 );
+check(
+  manifest.minimum_chrome_version === EXPECTED_MIN_CHROME_VERSION,
+  `minimum_chrome_version must be ${JSON.stringify(EXPECTED_MIN_CHROME_VERSION)} (got ${describe(manifest.minimum_chrome_version)})`,
+);
+
+// Fail closed on extra manifest surfaces (optional permissions, web-accessible
+// resources, externally_connectable, update_url, keys, etc.).
+const actualKeys = Object.keys(manifest);
+const unexpectedKeys = actualKeys.filter((key) => !EXPECTED_MANIFEST_KEYS.includes(key));
+const missingKeys = EXPECTED_MANIFEST_KEYS.filter((key) => !Object.hasOwn(manifest, key));
+check(
+  unexpectedKeys.length === 0,
+  `manifest has unexpected top-level keys: ${JSON.stringify(unexpectedKeys)}`,
+);
+check(
+  missingKeys.length === 0,
+  `manifest is missing expected top-level keys: ${JSON.stringify(missingKeys)}`,
+);
+
+for (const runtimeFile of REQUIRED_RUNTIME_FILES) {
+  const runtimePath = path.join(OUTPUT_DIR, runtimeFile);
+  const exists = existsSync(runtimePath);
+  const size = exists ? statSync(runtimePath).size : 0;
+  check(
+    exists && size > 0,
+    `required runtime file ${JSON.stringify(runtimeFile)} must exist and be non-empty in ${OUTPUT_DIR}`,
+  );
+}
 
 checkStringSet('permissions', manifest.permissions, EXPECTED_PERMISSIONS);
 checkStringSet('host_permissions', manifest.host_permissions, EXPECTED_HOST_PERMISSIONS);

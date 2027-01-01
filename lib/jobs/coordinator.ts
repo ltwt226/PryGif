@@ -119,6 +119,19 @@ function badgeForJobs(jobs: JobRecord[], completedSaveJobId: string | null = nul
   return 'idle';
 }
 
+function terminalStartFailure(job: JobRecord): StartJobResponse {
+  return {
+    ok: false,
+    code: 'failed',
+    error:
+      job.error?.message ??
+      (job.state === 'cancelled'
+        ? 'The job was cancelled.'
+        : 'The job is no longer running.'),
+    job,
+  };
+}
+
 function cancelRefusal(job: JobRecord | undefined): string | null {
   if (!job) return JOB_NOT_FOUND_ERROR;
   if (job.state === 'saving') return CANCEL_SAVING_ERROR;
@@ -195,6 +208,7 @@ export class JobCoordinator {
   private readonly startGate = new SerialGate();
   private readonly stateGate = new SerialGate();
   private readonly reconcileGate = new SerialGate();
+  private readonly cleanupGate = new SerialGate();
 
   constructor(deps: CoordinatorDeps) {
     this.deps = deps;
@@ -395,32 +409,38 @@ export class JobCoordinator {
     // concurrent start messages cannot both observe an idle queue and create
     // two non-terminal jobs. Later callers wait, then observe the active job.
     return await this.startGate.run<StartJobResponse>(async () => {
-      const created = await this.stateGate.run<
-        { busy: true; active: JobRecord } | { busy: false; nextId: string | null }
-      >(async () => {
-        const state = await this.deps.loadState();
-        const active = getActiveJob(state.jobs);
-        if (active) {
-          return { busy: true, active };
-        }
+      // Hold cleanupGate across job creation so an older job's terminal
+      // cleanup cannot close this job's offscreen document or overwrite its
+      // badge. Cleanup only takes cleanupGate (never startGate/stateGate), so
+      // this lock order cannot deadlock.
+      const created = await this.cleanupGate.run(() =>
+        this.stateGate.run<
+          { busy: true; active: JobRecord } | { busy: false; nextId: string | null }
+        >(async () => {
+          const state = await this.deps.loadState();
+          const active = getActiveJob(state.jobs);
+          if (active) {
+            return { busy: true, active };
+          }
 
-        const now = this.deps.now();
-        const settings = normalizeSettings(await this.deps.loadSettings());
-        const job = createJobRecord({
-          id: this.deps.newId(),
-          statusId: input.statusId,
-          preset: input.preset,
-          conversion: createConversionSnapshot(input.preset, settings),
-          media: input.media,
-          filename: formatGifFilename(new Date(now)),
-          now,
-        });
-        const createdState: PersistedState = { ...state, jobs: pruneJobs([job, ...state.jobs]) };
-        await this.deps.saveState(createdState);
-        await this.deps.setBadge('busy');
+          const now = this.deps.now();
+          const settings = normalizeSettings(await this.deps.loadSettings());
+          const job = createJobRecord({
+            id: this.deps.newId(),
+            statusId: input.statusId,
+            preset: input.preset,
+            conversion: createConversionSnapshot(input.preset, settings),
+            media: input.media,
+            filename: formatGifFilename(new Date(now)),
+            now,
+          });
+          const createdState: PersistedState = { ...state, jobs: pruneJobs([job, ...state.jobs]) };
+          await this.deps.saveState(createdState);
+          await this.deps.setBadge('busy');
 
-        return { busy: false, nextId: pickNextQueuedJob(createdState.jobs)?.id ?? null };
-      });
+          return { busy: false, nextId: pickNextQueuedJob(createdState.jobs)?.id ?? null };
+        }),
+      );
 
       if (created.busy) {
         return { ok: false, code: 'busy', job: created.active, error: BUSY_MESSAGE };
@@ -461,8 +481,7 @@ export class JobCoordinator {
       };
     });
     if (!failed) return;
-    await this.deps.setBadge('error');
-    await this.closeOffscreenBestEffort();
+    await this.finalizeTerminalState();
   }
 
   async cancelJob(jobId: string): Promise<SimpleResponse> {
@@ -486,8 +505,7 @@ export class JobCoordinator {
       return { ok: false, error: cancelRefusal(fresh) ?? CANCEL_REFUSED_ERROR };
     }
 
-    await this.closeOffscreenBestEffort();
-    await this.deps.setBadge('idle');
+    await this.finalizeTerminalState();
     return { ok: true };
   }
 
@@ -619,7 +637,7 @@ export class JobCoordinator {
       updatedAt: this.deps.now(),
     }));
     if (!persisted) {
-      if (finalize) await this.closeOffscreenBestEffort();
+      if (finalize) await this.finalizeTerminalState();
       return false;
     }
 
@@ -644,8 +662,7 @@ export class JobCoordinator {
     }
     if (!completed) return false;
     if (finalize) {
-      await this.deps.setBadge('done');
-      await this.closeOffscreenBestEffort();
+      await this.finalizeTerminalState(jobId);
     }
     return true;
   }
@@ -673,8 +690,7 @@ export class JobCoordinator {
     });
     if (!failed) return null;
     if (finalize) {
-      await this.deps.setBadge('error');
-      await this.closeOffscreenBestEffort();
+      await this.finalizeTerminalState();
     }
     return failed;
   }
@@ -721,13 +737,17 @@ export class JobCoordinator {
       let response: OffscreenRunResponse;
       try {
         await this.deps.ensureOffscreen();
-        response = await this.deps.runOffscreen(fetchingJob);
+        const ready = await this.getDispatchableJob(jobId);
+        if (!('job' in ready)) return ready.response;
+        response = await this.deps.runOffscreen(ready.job);
         if (isOffscreenBusy(response)) {
           // A stale result-ready/error document that survived cleanup must not
           // fail the new job: close it, ensure a fresh document, and retry once.
           await this.closeOffscreenBestEffort();
           await this.deps.ensureOffscreen();
-          response = await this.deps.runOffscreen(fetchingJob);
+          const retryReady = await this.getDispatchableJob(jobId);
+          if (!('job' in retryReady)) return retryReady.response;
+          response = await this.deps.runOffscreen(retryReady.job);
         }
       } catch (error) {
         return this.failStart(jobId, errorMessage(error, DEFAULT_START_ERROR));
@@ -741,16 +761,7 @@ export class JobCoordinator {
         return { ok: true, job: latest };
       }
       if (latest && isTerminalState(latest.state)) {
-        return {
-          ok: false,
-          code: 'failed',
-          error:
-            latest.error?.message ??
-            (latest.state === 'cancelled'
-              ? 'The job was cancelled.'
-              : 'The job is no longer running.'),
-          job: latest,
-        };
+        return terminalStartFailure(latest);
       }
       return { ok: true, job: latest ?? fetchingJob };
     } finally {
@@ -795,6 +806,62 @@ export class JobCoordinator {
       jobs[index] = updated;
       await this.deps.saveState({ ...state, jobs: pruneJobs(jobs) });
       return updated;
+    });
+  }
+
+  /**
+   * Re-checks persisted state after an async offscreen preparation step. A
+   * cancel can land while ensureOffscreen is pending (or between the busy
+   * response and the retry), so RUN must never be sent for a terminal job.
+   */
+  private async getDispatchableJob(
+    jobId: string,
+  ): Promise<{ job: JobRecord } | { response: StartJobResponse }> {
+    const current = (await this.deps.loadState()).jobs.find(job => job.id === jobId);
+    if (!current) {
+      await this.closeOffscreenBestEffort();
+      return {
+        response: { ok: false, code: 'failed', error: 'The queued job could not be found.' },
+      };
+    }
+    if (isTerminalState(current.state)) {
+      // Close any document ensureOffscreen just created so a cancelled job
+      // cannot leave an idle offscreen document behind.
+      await this.closeOffscreenBestEffort();
+      return { response: terminalStartFailure(current) };
+    }
+    if (current.state !== 'fetching') {
+      await this.closeOffscreenBestEffort();
+      return {
+        response: {
+          ok: false,
+          code: 'failed',
+          error: 'The job is no longer running.',
+          job: current,
+        },
+      };
+    }
+    return { job: current };
+  }
+
+  /**
+   * Serializes terminal cleanup against new job creation. Cleanup reloads
+   * fresh state and only closes the shared offscreen document when no job is
+   * still active, then derives the badge from that same snapshot. Without the
+   * guard an older cleanup could close a newly started job's document or
+   * overwrite its busy badge.
+   */
+  private async finalizeTerminalState(completedSaveJobId: string | null = null): Promise<void> {
+    await this.cleanupGate.run(async () => {
+      const beforeClose = await this.deps.loadState();
+      const hasNonTerminal = beforeClose.jobs.some(job => !isTerminalState(job.state));
+      if (!hasNonTerminal) {
+        await this.closeOffscreenBestEffort();
+      }
+      // Reload after the awaited close: a dismiss can remove the terminal job
+      // (and clear the badge) while the close is in flight.
+      const latest = await this.deps.loadState();
+      await this.deps.setBadge(badgeForJobs(latest.jobs, completedSaveJobId));
     });
   }
 
