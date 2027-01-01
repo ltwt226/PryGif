@@ -7,8 +7,8 @@
 <p align="center">Grab a video or GIF from an X post and turn it into a ready-to-share GIF — locally, in your browser.</p>
 
 <p align="center">
-  <img src="docs/screenshots/popup-card.png" width="380" alt="PryGif popup in dark mode showing a sample X post with a video summary, quality presets, and a Grab as GIF button">
-  <img src="docs/screenshots/popup-card-light.png" width="380" alt="PryGif popup in light mode showing a sample X post with a video summary, quality presets, and a Grab as GIF button">
+  <img src="docs/screenshots/popup-light.png" width="380" alt="PryGif popup in light mode with the Light appearance toggle selected, showing a sample X post with a video summary, quality presets, and a Grab as GIF button">
+  <img src="docs/screenshots/popup-dark.png" width="380" alt="PryGif popup in dark mode with the Dark appearance toggle selected, showing a sample X post with a video summary, quality presets, and a Grab as GIF button">
 </p>
 
 ## Install
