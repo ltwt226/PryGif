@@ -63,5 +63,5 @@ Keeping the same folder path preserves your saved settings and preferences. If y
 
 ## More
 
-- [README](README.md) — features, permissions, and development notes
+- [README](https://github.com/ltwt226/PryGif#readme) — features, permissions, and development notes
 - [Third-party notices](THIRD_PARTY_NOTICES.md) — licenses for the bundled conversion engines
