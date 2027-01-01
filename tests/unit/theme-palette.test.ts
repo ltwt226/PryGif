@@ -61,7 +61,7 @@ const ACCENT_UI_PAIRS: ReadonlyArray<readonly [TokenName, TokenName]> = [
   ['accent', 'accent-soft'],
 ];
 
-const DARK_UI_PAIRS: ReadonlyArray<readonly [TokenName, TokenName]> = [
+const UI_BORDER_PAIRS: ReadonlyArray<readonly [TokenName, TokenName]> = [
   ['line-strong', 'surface'],
   ['line-strong', 'bg'],
 ];
@@ -231,15 +231,20 @@ describe('popup theme palettes', () => {
     },
   );
 
-  it.each(PALETTE_IDS.flatMap(paletteId => DARK_UI_PAIRS.map(pairTokens => [paletteId, ...pairTokens] as const)))(
-    '%s keeps dark %s visible on %s',
+  it.each(PALETTE_IDS.flatMap(paletteId => UI_BORDER_PAIRS.map(pairTokens => [paletteId, ...pairTokens] as const)))(
+    '%s keeps %s visible on %s in both modes',
     (paletteId, foreground, background) => {
       const palette = palettes.get(paletteId)!;
-      const [fg, bg] = pair(palette, foreground, background, 1);
-      expect(
-        contrast(fg, bg),
-        `${paletteId} dark: ${foreground} (${fg}) on ${background} (${bg})`,
-      ).toBeGreaterThanOrEqual(3);
+      for (const [themeIndex, theme] of [
+        [0, 'light'],
+        [1, 'dark'],
+      ] as const) {
+        const [fg, bg] = pair(palette, foreground, background, themeIndex);
+        expect(
+          contrast(fg, bg),
+          `${paletteId} ${theme}: ${foreground} (${fg}) on ${background} (${bg})`,
+        ).toBeGreaterThanOrEqual(3);
+      }
     },
   );
 

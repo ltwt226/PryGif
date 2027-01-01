@@ -51,7 +51,7 @@ Every palette in this catalog keeps the popup contrast floors (and
 |---|---|
 | Normal text on its background (ink, muted, placeholder/hint, warning, error, success, primary button normal/hover/active, disabled) | 4.5:1 |
 | Accent against background, surface, and accent-soft (selection border/bar, radio accent, focus ring) | 3:1 |
-| Dark `line-strong` against dark surface and background | 3:1 |
+| `line-strong` against surface and background (light and dark modes) | 3:1 |
 | Accent hue for purple/plum themes | hue 270–340°, saturation ≥ 0.30 |
 | Accent hue for Legacy Slate | hue 195–225°, saturation ≥ 0.50 |
 | Accent hue for Teal Slate | hue 165–190°, saturation ≥ 0.50 |
@@ -69,7 +69,7 @@ keep Legacy Slate's yellow warning).
 | `--prygif-ink` | Primary text |
 | `--prygif-muted` | Secondary text, hints, version, badge, inactive theme icons |
 | `--prygif-line` | Dividers and regular card/option borders |
-| `--prygif-line-strong` | Badge border, secondary button border; dark-mode strong borders are contrast-guarded |
+| `--prygif-line-strong` | Interactive strong borders: badge, secondary buttons, selects, Back, gear, Appearance container; contrast-guarded in both modes |
 | `--prygif-accent` | Selected option border/bar, radio accent, focus rings |
 | `--prygif-accent-soft` | Selected option background fill |
 | `--prygif-warning-bg` | Long-clip warning panel fill |
@@ -119,7 +119,7 @@ keep Legacy Slate's yellow warning).
 --prygif-ink: light-dark(#1a1524, #ece8f5);
 --prygif-muted: light-dark(#5d5470, #a79fb9);
 --prygif-line: light-dark(#ded7ea, #2f283c);
---prygif-line-strong: light-dark(#b9afcf, #6a5d83);
+--prygif-line-strong: light-dark(#8a77a8, #6a5d83);
 --prygif-accent: light-dark(#74358f, #a67cc0);
 --prygif-accent-soft: light-dark(#f1e8f8, #241732);
 --prygif-warning-bg: light-dark(#fbe9f3, #2e172a);
@@ -145,7 +145,7 @@ keep Legacy Slate's yellow warning).
 
 - Dark text pairs: minimum **5.57:1** (disabled text); light fallback minimum **5.30:1**
 - Dark accent UI pairs: minimum **5.04:1** (accent on accent-soft); light fallback **6.66:1**
-- Dark `line-strong`: **3.27:1** on surface, **3.51:1** on background
+- `line-strong`: dark **3.27:1** on surface, **3.51:1** on background; light fallback **3.97:1** on surface, **3.62:1** on background
 - Dark accent hue: **277.1°** / saturation **0.35**; light fallback **282.0°** / **0.46** (purple/plum family)
 
 ---
@@ -168,7 +168,7 @@ keep Legacy Slate's yellow warning).
 --prygif-ink: light-dark(#1a1524, #ece8f5);
 --prygif-muted: light-dark(#5d5470, #a79fb9);
 --prygif-line: light-dark(#ded7ea, #2f283c);
---prygif-line-strong: light-dark(#b9afcf, #6a5d83);
+--prygif-line-strong: light-dark(#8a77a8, #6a5d83);
 --prygif-accent: light-dark(#74358f, #a67cc0);
 --prygif-accent-soft: light-dark(#f1e8f8, #2a1d3a);
 --prygif-warning-bg: light-dark(#fbe9f3, #2e172a);
@@ -194,7 +194,7 @@ keep Legacy Slate's yellow warning).
 
 - Text pairs: minimum **5.07:1** dark / **5.30:1** light
 - Accent UI pairs: minimum **4.69:1** dark / **6.66:1** light
-- Dark `line-strong`: **3.02:1** on surface, **3.28:1** on background
+- `line-strong`: dark **3.02:1** on surface, **3.28:1** on background; light **3.97:1** on surface, **3.62:1** on background
 - Accent hue: **277.1°** dark / **282.0°** light; saturation 0.35 / 0.46 (purple/plum family)
 
 ---
@@ -218,7 +218,7 @@ keep Legacy Slate's yellow warning).
 --prygif-ink: light-dark(#0f1419, #e8eef3);
 --prygif-muted: light-dark(#536471, #a2b0bc);
 --prygif-line: light-dark(#d5dde2, #2f3b46);
---prygif-line-strong: light-dark(#b9c4cc, #5a6c7c);
+--prygif-line-strong: light-dark(#7b8b96, #5a6c7c);
 --prygif-accent: light-dark(#0b63ce, #6cb6ff);
 --prygif-accent-soft: light-dark(#e8f1fd, #15283d);
 --prygif-warning-bg: light-dark(#fff6db, #30260f);
@@ -253,8 +253,10 @@ keep Legacy Slate's yellow warning).
 - **v0.3.1:** restored Legacy Slate's blue accent and pale-blue selection fill to
   the v0.2.0 values; the other 23 tokens are unchanged.
 - **Metrics (v0.3.1+ palette tests):** minimum text contrast **5.67:1** dark /
-  **4.73:1** light; accent UI minimum **6.97:1** dark / **4.99:1** light; dark
-  `line-strong` **3.10:1** on surface and **3.41:1** on background; accent hue
+  **4.73:1** light; accent UI minimum **6.97:1** dark / **4.99:1** light;
+  `line-strong` dark **3.10:1** on surface and **3.41:1** on background, light
+  **3.51:1** on surface and **3.28:1** on background (light value updated from
+  `#b9c4cc` in the pre-release review to clear 3:1 non-text contrast); accent hue
   **209.8°** dark / **212.9°** light, saturation 1.00 / 0.90. These meet the same
   contrast floors and the explicit blue accent guard (195–225°, saturation
   ≥ 0.50).
@@ -288,7 +290,7 @@ keep Legacy Slate's yellow warning).
 --prygif-ink: light-dark(#0f1419, #e8eef3);
 --prygif-muted: light-dark(#536471, #a2b0bc);
 --prygif-line: light-dark(#d5dde2, #2f3b46);
---prygif-line-strong: light-dark(#b9c4cc, #5a6c7c);
+--prygif-line-strong: light-dark(#7b8b96, #5a6c7c);
 --prygif-accent: light-dark(#0f766e, #4fd1c5);
 --prygif-accent-soft: light-dark(#e0f2ef, #123b39);
 --prygif-warning-bg: light-dark(#fff6db, #30260f);
@@ -314,7 +316,7 @@ keep Legacy Slate's yellow warning).
 
 - Text pairs: minimum **5.54:1** dark / **4.73:1** light
 - Accent UI pairs: minimum **6.58:1** dark / **4.72:1** light
-- Dark `line-strong`: **3.10:1** on surface, **3.41:1** on background
+- `line-strong`: dark **3.10:1** on surface, **3.41:1** on background; light **3.51:1** on surface, **3.28:1** on background
 - Accent hue: **174.5°** dark / **175.3°** light; saturation 0.59 / 0.77
   (teal family guard: 165–190°, saturation ≥ 0.50)
 
@@ -351,8 +353,8 @@ Keep these rules when touching palettes or adding another one:
    default fallback on purpose; `tests/unit/theme.test.ts` executes it against
    the TypeScript constants.
 6. `tests/unit/theme-palette.test.ts` parses every palette block and enforces
-   token completeness plus contrast floors (text ≥ 4.5:1, accent UI ≥ 3:1, dark
-   `line-strong` ≥ 3:1), OLED's pure-black dark bg and Neutral-light mirroring,
+   token completeness plus contrast floors (text ≥ 4.5:1, accent UI ≥ 3:1,
+   `line-strong` ≥ 3:1 in both modes), OLED's pure-black dark bg and Neutral-light mirroring,
    and per-palette accent hue guards (OLED/Aubergine Neutral purple/plum
    270–340° saturation ≥ 0.30; Legacy Slate blue 195–225° saturation ≥ 0.50;
    Teal Slate teal 165–190° saturation ≥ 0.50). It also checks that Teal Slate
