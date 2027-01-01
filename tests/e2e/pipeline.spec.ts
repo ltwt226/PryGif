@@ -42,6 +42,7 @@ declare global {
 const FIXTURE_PATH = path.resolve('tests/fixtures/.cache/sample-360.mp4');
 const BAD_VIDEO_BYTES = Buffer.alloc(100, 0x21);
 const COMPACT_CONVERSION: ConversionSnapshot = { maxShortSide: 480, maxFps: 15, lossy: 30 };
+const SCALED_CONVERSION: ConversionSnapshot = { maxShortSide: 240, maxFps: 12, lossy: 30 };
 
 let server: Server | undefined;
 let origin = '';
@@ -125,6 +126,78 @@ async function bridgeSend<T>(page: Page, message: unknown): Promise<T> {
 
 async function readMessages(page: Page): Promise<BridgeMessage[]> {
   return await page.evaluate(() => window.prygifBridge.messages.slice());
+}
+
+async function readGifInfo(
+  page: Page,
+  blobUrl: string,
+): Promise<{
+  byteLength: number;
+  header: string;
+  width: number;
+  height: number;
+  loopCount: number | null;
+  frameCount: number;
+}> {
+  return await page.evaluate(async (url) => {
+    const response = await fetch(url);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const ascii = (start: number, length: number) =>
+      Array.from(bytes.subarray(start, start + length), (byte) => String.fromCharCode(byte)).join('');
+    const width = (bytes[6] ?? 0) | ((bytes[7] ?? 0) << 8);
+    const height = (bytes[8] ?? 0) | ((bytes[9] ?? 0) << 8);
+    const signature = 'NETSCAPE2.0';
+    let loopCount: number | null = null;
+    for (let i = 0; i + signature.length + 4 <= bytes.length; i += 1) {
+      let matched = true;
+      for (let j = 0; j < signature.length; j += 1) {
+        if (bytes[i + j] !== signature.charCodeAt(j)) {
+          matched = false;
+          break;
+        }
+      }
+      if (matched) {
+        // 0x21 0xFF 0x0B "NETSCAPE2.0" 0x03 0x01 <loop lo> <loop hi> 0x00
+        loopCount = (bytes[i + 13] ?? 0) | ((bytes[i + 14] ?? 0) << 8);
+        break;
+      }
+    }
+
+    // Count image descriptors while walking the GIF block structure.
+    let offset = 13;
+    const screenPacked = bytes[10] ?? 0;
+    if (screenPacked & 0x80) {
+      offset += 3 * (1 << ((screenPacked & 0x07) + 1));
+    }
+    const skipSubBlocks = () => {
+      while (offset < bytes.length) {
+        const size = bytes[offset++] ?? 0;
+        if (size === 0) break;
+        offset += size;
+      }
+    };
+    let frameCount = 0;
+    while (offset < bytes.length) {
+      const marker = bytes[offset++] ?? 0;
+      if (marker === 0x3b) break;
+      if (marker === 0x21) {
+        offset += 1; // extension label
+        skipSubBlocks();
+      } else if (marker === 0x2c) {
+        frameCount += 1;
+        const imagePacked = bytes[offset + 8] ?? 0;
+        offset += 9;
+        if (imagePacked & 0x80) {
+          offset += 3 * (1 << ((imagePacked & 0x07) + 1));
+        }
+        offset += 1; // LZW minimum code size
+        skipSubBlocks();
+      } else {
+        break;
+      }
+    }
+    return { byteLength: bytes.length, header: ascii(0, 6), width, height, loopCount, frameCount };
+  }, blobUrl);
 }
 
 async function readStatusAndMessages(
@@ -316,37 +389,46 @@ test('converts a local MP4 into an optimized looping GIF with an explicit conver
     );
     expect(resultMessage?.result).toEqual(result);
 
-    const gif = await page.evaluate(async (blobUrl) => {
-      const response = await fetch(blobUrl);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      const ascii = (start: number, length: number) =>
-        Array.from(bytes.subarray(start, start + length), (byte) => String.fromCharCode(byte)).join('');
-      const width = (bytes[6] ?? 0) | ((bytes[7] ?? 0) << 8);
-      const height = (bytes[8] ?? 0) | ((bytes[9] ?? 0) << 8);
-      const signature = 'NETSCAPE2.0';
-      let loopCount: number | null = null;
-      for (let i = 0; i + signature.length + 4 <= bytes.length; i += 1) {
-        let matched = true;
-        for (let j = 0; j < signature.length; j += 1) {
-          if (bytes[i + j] !== signature.charCodeAt(j)) {
-            matched = false;
-            break;
-          }
-        }
-        if (matched) {
-          // 0x21 0xFF 0x0B "NETSCAPE2.0" 0x03 0x01 <loop lo> <loop hi> 0x00
-          loopCount = (bytes[i + 13] ?? 0) | ((bytes[i + 14] ?? 0) << 8);
-          break;
-        }
-      }
-      return { byteLength: bytes.length, header: ascii(0, 6), width, height, loopCount };
-    }, result.blobUrl);
+    const gif = await readGifInfo(page, result.blobUrl);
 
     expect(gif.byteLength).toBe(result.bytes);
     expect(gif.header).toBe('GIF89a');
     expect(gif.width).toBe(640);
     expect(gif.height).toBe(360);
     expect(gif.loopCount).toBe(0);
+    expect(gif.frameCount).toBeGreaterThan(100);
+  });
+});
+
+test('applies the conversion snapshot scale and frame-rate caps in real FFmpeg', async () => {
+  requireFixture();
+  requireE2eBuild();
+
+  const jobId = 'e2e-scaled-1';
+  await withOffscreenBridge(async (page) => {
+    const response = await sendRun(page, jobId, SCALED_CONVERSION, `${origin}/sample-360.mp4`);
+    expect(response).toEqual({ ok: true });
+
+    const settlement = await waitForJobSettlement(page, jobId, 120_000);
+    expect(settlement.error, `unexpected job error: ${JSON.stringify(settlement.error)}`).toBeUndefined();
+    expect(settlement.status.state).toBe('result-ready');
+    if (settlement.status.state !== 'result-ready') throw new Error('expected result-ready status');
+
+    const result: PipelineResult = settlement.status.result;
+    // 640x360 scaled to short side 240: 240/360 * 640 = 426.67, rounded to 427.
+    expect(result.outputWidth).toBe(427);
+    expect(result.outputHeight).toBe(240);
+    expect(result.bytes).toBeGreaterThan(0);
+
+    const gif = await readGifInfo(page, result.blobUrl);
+    expect(gif.byteLength).toBe(result.bytes);
+    expect(gif.header).toBe('GIF89a');
+    expect(gif.width).toBe(427);
+    expect(gif.height).toBe(240);
+    expect(gif.loopCount).toBe(0);
+    // ~10 s at 12 fps yields ~120 frames (the 30 fps source has ~300).
+    expect(gif.frameCount).toBeGreaterThanOrEqual(100);
+    expect(gif.frameCount).toBeLessThanOrEqual(135);
   });
 });
 
@@ -361,10 +443,8 @@ test('retains an offscreen error for reconcile and runs cleanly on a fresh docum
     const settlement = await waitForJobSettlement(page, jobId, 30_000);
     expect(settlement.error).toBeDefined();
     expect(settlement.error?.type).toBe('PRYGIF_JOB_ERROR');
-    expect(typeof settlement.error?.error?.code).toBe('string');
-    expect((settlement.error?.error?.code as string).length).toBeGreaterThan(0);
-    expect(typeof settlement.error?.error?.message).toBe('string');
-    expect((settlement.error?.error?.message as string).trim().length).toBeGreaterThan(0);
+    expect(settlement.error?.error?.code).toBe('probe-failed');
+    expect(settlement.error?.error?.message).toBe('Could not read video metadata.');
     expect(settlement.sawResultReady).toBe(false);
     expect(
       settlement.messages.some(

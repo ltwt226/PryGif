@@ -29,7 +29,7 @@ const SOURCE_REJECTED_MESSAGE = 'No usable video or GIF source was found.';
 const FETCH_FAILED_MESSAGE = 'Could not download the video. Check your connection and try again.';
 const EMPTY_FETCH_MESSAGE = 'The downloaded video was empty.';
 const PROBE_FAILED_MESSAGE = 'Could not read video metadata.';
-const CONVERSION_FAILED_MESSAGE = 'Could not convert this video.';
+const CONVERSION_FAILED_MESSAGE = 'Could not convert this video. Try a smaller preset or try again.';
 const OPTIMIZE_FAILED_MESSAGE = 'Could not optimize this GIF.';
 
 export function toJobError(error: unknown): JobError {
@@ -157,6 +157,21 @@ async function outputEntryToBytes(entry: unknown): Promise<Uint8Array | null> {
   return null;
 }
 
+function toGifBlobPart(bytes: Uint8Array): BlobPart {
+  // Blob accepts an ArrayBuffer directly, avoiding a full-size copy when the
+  // output view covers its whole ArrayBuffer (the common gifsicle case).
+  if (
+    bytes.buffer instanceof ArrayBuffer &&
+    bytes.byteOffset === 0 &&
+    bytes.byteLength === bytes.buffer.byteLength
+  ) {
+    return bytes.buffer;
+  }
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy;
+}
+
 async function optimizeGif(rawBytes: Uint8Array, lossy: number): Promise<Uint8Array> {
   // Always load the packaged classic worker from the extension, never the
   // wrapper's default Blob URL.
@@ -210,15 +225,18 @@ export async function runConversionJob(
     conversion,
     () => onPhase('converting'),
   );
+  // Capture the raw size before optimization so the raw GIF is not retained
+  // across the awaited optimizer alongside the final output.
+  const rawGifBytes = rawBytes.byteLength;
 
   onPhase('optimizing');
   const finalBytes = await optimizeGif(rawBytes, conversion.lossy);
 
-  const blobUrl = URL.createObjectURL(new Blob([new Uint8Array(finalBytes)], { type: 'image/gif' }));
+  const blobUrl = URL.createObjectURL(new Blob([toGifBlobPart(finalBytes)], { type: 'image/gif' }));
   return {
     blobUrl,
     bytes: finalBytes.byteLength,
-    rawGifBytes: rawBytes.byteLength,
+    rawGifBytes,
     outputWidth: plan.width,
     outputHeight: plan.height,
     durationSec: probe.durationSec,

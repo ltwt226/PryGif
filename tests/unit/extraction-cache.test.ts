@@ -364,6 +364,24 @@ describe('bounds', () => {
   });
 });
 
+describe('variant caps', () => {
+  it('keeps only the 16 highest-ranked variants per media item', () => {
+    const cache = createExtractionCache();
+    const variants = Array.from({ length: 20 }, (_, index) =>
+      mp4((index + 1) * 1000, `https://video.twimg.com/v/${index + 1}.mp4`),
+    );
+    cache.ingest(mediaTweet('900', variants));
+
+    const items = cache.lookup('900').media;
+    expect(items).toHaveLength(1);
+    expect(items[0]!.variants).toHaveLength(16);
+    expect(items[0]!.variants.map(variant => variant.bitrate)).toEqual([
+      20000, 19000, 18000, 17000, 16000, 15000, 14000, 13000,
+      12000, 11000, 10000, 9000, 8000, 7000, 6000, 5000,
+    ]);
+  });
+});
+
 describe('safety', () => {
   it('survives cyclic payloads', () => {
     const cache = createExtractionCache();

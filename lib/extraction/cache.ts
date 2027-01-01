@@ -1,9 +1,10 @@
+import { MAX_VARIANTS_PER_MEDIA, compareMediaVariants } from '../media';
 import { isAllowedSourceUrl, isAllowedThumbnailUrl } from '../site';
 import type { MediaItem, MediaVariant } from '../types';
 
 export interface ExtractionCache {
   ingest(payload: unknown, source?: string): string[];
-  lookup(statusId: string): { seen: boolean; media: MediaItem[] };
+  lookup(statusId: string, forceSeen?: boolean): { seen: boolean; media: MediaItem[] };
   keys(): string[];
   readonly mediaCount: number;
   readonly seenCount: number;
@@ -115,13 +116,12 @@ function dimensionsFromUrl(raw: string): { width: number; height: number } | nul
   return { width, height };
 }
 
-function variantArea(variant: MediaVariant): number {
-  return (variant.width ?? 0) * (variant.height ?? 0);
-}
-
-function sortVariants(variants: MediaVariant[]): void {
+function trimVariants(variants: MediaVariant[]): void {
   // Array.prototype.sort is stable, so equal bitrate and area keep original order.
-  variants.sort((a, b) => b.bitrate - a.bitrate || variantArea(b) - variantArea(a));
+  variants.sort(compareMediaVariants);
+  if (variants.length > MAX_VARIANTS_PER_MEDIA) {
+    variants.length = MAX_VARIANTS_PER_MEDIA;
+  }
 }
 
 function normalizeVariant(raw: unknown): MediaVariant | null {
@@ -161,7 +161,7 @@ function normalizeMedia(raw: unknown): MediaItem | null {
     variants.push(variant);
   }
   if (variants.length === 0) return null;
-  sortVariants(variants);
+  trimVariants(variants);
 
   const item: MediaItem = { kind, variants };
   if (typeof media.id_str === 'string' && media.id_str.length > 0) item.id = media.id_str;
@@ -215,7 +215,7 @@ function mergeMediaItems(existing: MediaItem[], incoming: MediaItem[]): void {
       target.variants.push(variant);
       added = true;
     }
-    if (added) sortVariants(target.variants);
+    if (added) trimVariants(target.variants);
   });
 }
 
@@ -313,8 +313,8 @@ export function createExtractionCache(options: ExtractionCacheOptions = {}): Ext
     return newlySeen;
   }
 
-  function lookup(statusId: string): { seen: boolean; media: MediaItem[] } {
-    if (!seen.has(statusId)) return { seen: false, media: [] };
+  function lookup(statusId: string, forceSeen = false): { seen: boolean; media: MediaItem[] } {
+    if (!seen.has(statusId) && !forceSeen) return { seen: false, media: [] };
     const hit = media.get(statusId);
     return { seen: true, media: hit ? hit.map(cloneMediaItem) : [] };
   }

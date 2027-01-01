@@ -8,6 +8,7 @@ import {
   type SimpleResponse,
   type StartJobResponse,
 } from '../messages';
+import { sanitizeMediaItem } from '../media';
 import { isPresetId } from '../presets';
 import {
   createConversionSnapshot,
@@ -154,33 +155,36 @@ function isOffscreenBusy(response: OffscreenRunResponse): boolean {
   );
 }
 
-function validateStartInput(input: { statusId: string; preset: PresetId; media: MediaItem }): string | null {
+function validateStartMedia(input: { media: MediaItem }): { media: MediaItem } | { error: string } {
+  const rawMedia = input.media as MediaItem | null | undefined;
+  if (!rawMedia || typeof rawMedia !== 'object') {
+    return { error: 'The selected media item is missing.' };
+  }
+  if (rawMedia.kind !== 'video' && rawMedia.kind !== 'animated_gif') {
+    return { error: 'The selected media type is not supported.' };
+  }
+  if (!Array.isArray(rawMedia.variants) || rawMedia.variants.length === 0) {
+    return { error: 'The selected media has no video variants.' };
+  }
+  const media = sanitizeMediaItem(rawMedia);
+  if (!media || media.variants.length !== rawMedia.variants.length) {
+    return { error: 'The selected media has an invalid video variant.' };
+  }
+  return { media };
+}
+
+function validateStartInput(input: {
+  statusId: string;
+  preset: PresetId;
+  media: MediaItem;
+}): { media: MediaItem } | { error: string } {
   if (!input || typeof input.statusId !== 'string' || !STATUS_ID_PATTERN.test(input.statusId)) {
-    return 'The post status ID is invalid.';
+    return { error: 'The post status ID is invalid.' };
   }
   if (!isPresetId(input.preset)) {
-    return 'The selected quality preset is invalid.';
+    return { error: 'The selected quality preset is invalid.' };
   }
-  const media = input.media as MediaItem | null | undefined;
-  if (!media || typeof media !== 'object') {
-    return 'The selected media item is missing.';
-  }
-  if (media.kind !== 'video' && media.kind !== 'animated_gif') {
-    return 'The selected media type is not supported.';
-  }
-  if (!Array.isArray(media.variants) || media.variants.length === 0) {
-    return 'The selected media has no video variants.';
-  }
-  for (const variant of media.variants as unknown[]) {
-    if (!variant || typeof variant !== 'object') {
-      return 'The selected media has an invalid video variant.';
-    }
-    const url = (variant as { url?: unknown }).url;
-    if (typeof url !== 'string' || !isAllowedSourceUrl(url)) {
-      return 'The selected media has a video variant with an unsupported URL.';
-    }
-  }
-  return null;
+  return validateStartMedia(input);
 }
 
 class SerialGate {
@@ -400,10 +404,11 @@ export class JobCoordinator {
     preset: PresetId;
     media: MediaItem;
   }): Promise<StartJobResponse> {
-    const validationError = validateStartInput(input);
-    if (validationError !== null) {
-      return { ok: false, code: 'invalid', error: validationError };
+    const validation = validateStartInput(input);
+    if ('error' in validation) {
+      return { ok: false, code: 'invalid', error: validation.error };
     }
+    const media = validation.media;
 
     // Serialize the whole start operation (state check, creation, dispatch) so
     // concurrent start messages cannot both observe an idle queue and create
@@ -430,7 +435,7 @@ export class JobCoordinator {
             statusId: input.statusId,
             preset: input.preset,
             conversion: createConversionSnapshot(input.preset, settings),
-            media: input.media,
+            media,
             filename: formatGifFilename(new Date(now)),
             now,
           });

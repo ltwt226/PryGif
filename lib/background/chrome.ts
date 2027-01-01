@@ -103,30 +103,30 @@ export async function getOffscreenProbe(options: OffscreenProbeOptions): Promise
   const now = options.now ?? Date.now;
   const wait = options.wait ?? delay;
 
-  let exists = false;
-  try {
-    exists = await options.hasDocument();
-  } catch {
-    return null;
-  }
-  if (!exists) return null;
-
   const deadline = now() + timeoutMs;
   for (;;) {
-    let status: OffscreenStatus | null = null;
+    let exists: boolean | null;
     try {
-      status = await options.queryStatus();
+      exists = await options.hasDocument();
     } catch {
-      status = null;
+      // A transient context-query failure is not proof that no document exists;
+      // retry within the probe deadline instead of returning null (no document).
+      exists = null;
     }
-    if (status !== null) return status;
+    if (exists === false) return null;
+
+    if (exists === true) {
+      let status: OffscreenStatus | null = null;
+      try {
+        status = await options.queryStatus();
+      } catch {
+        status = null;
+      }
+      if (status !== null) return status;
+    }
+
     if (now() >= deadline) break;
     await wait(pollMs);
-    try {
-      if (!(await options.hasDocument())) return null;
-    } catch {
-      return null;
-    }
   }
   return { state: 'unresponsive' };
 }

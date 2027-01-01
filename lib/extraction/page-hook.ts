@@ -71,9 +71,9 @@ export function installPageHook(win: Window = window): void {
     }
   }
 
-  function sendResult(requestId: string, statusId: string): void {
+  function sendResult(requestId: string, statusId: string, seenInThisIngest = false): void {
     try {
-      const { seen, media } = cache.lookup(statusId);
+      const { seen, media } = cache.lookup(statusId, seenInThisIngest);
       post({
         channel: HOOK_CHANNEL,
         kind: 'result',
@@ -94,7 +94,9 @@ export function installPageHook(win: Window = window): void {
     for (const [requestId, statusId] of Array.from(pending.entries())) {
       if (!seenSet.has(statusId)) continue;
       pending.delete(requestId);
-      sendResult(requestId, statusId);
+      // The status was seen even if a huge payload evicted it from the cache
+      // before this pending query resolved.
+      sendResult(requestId, statusId, true);
     }
   }
 
@@ -208,9 +210,20 @@ export function installPageHook(win: Window = window): void {
     const originalSend = proto.send;
     if (typeof originalOpen !== 'function' || typeof originalSend !== 'function') return;
     const observedUrls = new WeakMap<XMLHttpRequest, string>();
+    const loadHandlers = new WeakMap<XMLHttpRequest, () => void>();
+
+    const detachLoadHandler = (xhr: XMLHttpRequest): void => {
+      const handler = loadHandlers.get(xhr);
+      if (handler) {
+        xhr.removeEventListener('load', handler);
+        loadHandlers.delete(xhr);
+      }
+    };
 
     const wrappedOpen = function (this: XMLHttpRequest, ...args: unknown[]): void {
       try {
+        // A reused XHR may still carry a listener from an aborted request.
+        detachLoadHandler(this);
         const raw = args[1];
         const rawUrl =
           typeof raw === 'string'
@@ -229,19 +242,20 @@ export function installPageHook(win: Window = window): void {
 
     const wrappedSend = function (this: XMLHttpRequest, ...args: unknown[]): void {
       try {
-        if (observedUrls.has(this)) {
+        detachLoadHandler(this);
+        const observedUrl = observedUrls.get(this);
+        if (observedUrl) {
           const xhr = this;
-          xhr.addEventListener(
-            'load',
-            () => {
-              try {
-                observeXhrResponse(xhr, observedUrls.get(xhr));
-              } catch {
-                // Ignore observer failures.
-              }
-            },
-            { once: true },
-          );
+          const onLoad = () => {
+            loadHandlers.delete(xhr);
+            try {
+              observeXhrResponse(xhr, observedUrl);
+            } catch {
+              // Ignore observer failures.
+            }
+          };
+          loadHandlers.set(xhr, onLoad);
+          xhr.addEventListener('load', onLoad, { once: true });
         }
       } catch {
         // Never interfere with send().

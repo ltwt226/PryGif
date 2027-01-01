@@ -288,6 +288,22 @@ describe('createExtractionRelay', () => {
     });
   });
 
+  it('returns no media when a result says seen:false even if media was attached', async () => {
+    const win = new FakeWindow();
+    const relay = createExtractionRelay(win);
+
+    const pending = relay.query('998');
+    const requestId = answerPing(win);
+    win.emit(resultMessage(requestId, '998', { seen: false, media: [sampleItem] }));
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      statusId: '998',
+      status: 'not-found',
+      media: [],
+    });
+  });
+
   it('drops malformed media items from untrusted result payloads', async () => {
     const win = new FakeWindow();
     const relay = createExtractionRelay(win);

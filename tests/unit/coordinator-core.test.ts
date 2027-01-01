@@ -6,7 +6,7 @@ import type {
   PipelineResult,
   StartJobResponse,
 } from '../../lib/messages';
-import { createDefaultState } from '../../lib/jobs/state';
+import { createDefaultState, normalizeState } from '../../lib/jobs/state';
 import { DEFAULT_SETTINGS } from '../../lib/settings';
 import type {
   ConversionSettings,
@@ -380,6 +380,49 @@ describe('startJob', () => {
           },
         },
       },
+      {
+        label: 'variant missing bitrate',
+        input: {
+          statusId: '123',
+          preset: 'match-source',
+          media: {
+            ...MEDIA,
+            variants: [{ url: validVariant.url, contentType: 'video/mp4' }] as unknown as MediaItem['variants'],
+          },
+        },
+      },
+      {
+        label: 'variant with negative bitrate',
+        input: {
+          statusId: '123',
+          preset: 'match-source',
+          media: { ...MEDIA, variants: [{ ...validVariant, bitrate: -1 }] },
+        },
+      },
+      {
+        label: 'variant with zero width',
+        input: {
+          statusId: '123',
+          preset: 'match-source',
+          media: { ...MEDIA, variants: [{ ...validVariant, width: 0 }] },
+        },
+      },
+      {
+        label: 'media with negative duration',
+        input: {
+          statusId: '123',
+          preset: 'match-source',
+          media: { ...MEDIA, durationMs: -1 },
+        },
+      },
+      {
+        label: 'media with untrusted thumbnail URL',
+        input: {
+          statusId: '123',
+          preset: 'match-source',
+          media: { ...MEDIA, thumbnailUrl: 'https://evil.example/thumb.jpg' },
+        },
+      },
     ];
 
     for (const { label, input } of invalidCases) {
@@ -406,6 +449,36 @@ describe('startJob', () => {
         expect(mock, label).not.toHaveBeenCalled();
       }
     }
+  });
+
+  it('stores a sanitized media copy that survives persisted-state normalization', async () => {
+    const h = createHarness();
+    const rawMedia = {
+      ...MEDIA,
+      variants: [
+        {
+          url: 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/704x1248/high.mp4',
+          bitrate: 1_000_000,
+        },
+      ],
+    } as unknown as MediaItem;
+
+    const response = await h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: rawMedia,
+    });
+
+    expect(response.ok).toBe(true);
+    const storedJob = h.stored.jobs[0]!;
+    expect(storedJob.media.variants).toEqual([
+      {
+        url: 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/704x1248/high.mp4',
+        bitrate: 1_000_000,
+        contentType: 'video/mp4',
+      },
+    ]);
+    expect(normalizeState(h.stored)).toEqual(h.stored);
   });
 
   it('marks the job failed when ensureOffscreen rejects and closes offscreen best-effort', async () => {

@@ -1,11 +1,13 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { isNonTerminal } from '../../lib/jobs/state';
 import {
   LONG_CLIP_WARNING_MS,
   formatDuration,
+  formatPostHandle,
   getFoundMedia,
   getSelectedMedia,
   isGrabDisabled,
+  jobStatusAnnouncement,
   type PopupActions,
   type PopupViewModel,
 } from '../../lib/popup/view';
@@ -34,6 +36,19 @@ export function PopupView({ view, actions }: PopupViewProps) {
   const { page, extraction, job, version } = view;
   const warningId = useId();
   const busyId = useId();
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
+  const hadSettingsOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (view.settingsOpen) {
+      hadSettingsOpenRef.current = true;
+    } else if (hadSettingsOpenRef.current) {
+      // Back (or the gear) closed Settings: return focus to the header gear
+      // instead of dropping it to <body>.
+      hadSettingsOpenRef.current = false;
+      settingsButtonRef.current?.focus();
+    }
+  }, [view.settingsOpen]);
 
   const foundMedia = getFoundMedia(extraction);
   const selectedMedia = getSelectedMedia(foundMedia, view.selectedMediaIndex);
@@ -47,7 +62,13 @@ export function PopupView({ view, actions }: PopupViewProps) {
   const grabDisabled = isGrabDisabled(view);
 
   let content: ReactNode;
-  if (!page.supported) {
+  if (page === null) {
+    content = (
+      <p className="prygif-message" role="status">
+        {LOADING_MESSAGE}
+      </p>
+    );
+  } else if (!page.supported) {
     content = <p className="prygif-message">{UNSUPPORTED_MESSAGE}</p>;
   } else if (extraction.phase === 'loading') {
     content = (
@@ -143,6 +164,7 @@ export function PopupView({ view, actions }: PopupViewProps) {
         <div className="prygif-header-actions">
           <ThemeToggle />
           <button
+            ref={settingsButtonRef}
             type="button"
             className={`prygif-settings-button${view.settingsOpen ? ' is-open' : ''}`}
             aria-label="Settings"
@@ -169,9 +191,18 @@ export function PopupView({ view, actions }: PopupViewProps) {
           </button>
         </div>
       </header>
-      {page.supported && !view.settingsOpen ? (
+      <p
+        className="prygif-sr-only"
+        role="status"
+        aria-label="Job status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {jobStatusAnnouncement(job)}
+      </p>
+      {page !== null && page.supported && !view.settingsOpen ? (
         <p className="prygif-post">
-          <span className="prygif-handle">@{page.handle}</span>
+          <span className="prygif-handle">{formatPostHandle(page.handle)}</span>
           <span className="prygif-status">status {page.statusId}</span>
         </p>
       ) : null}

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { canCancel } from '../../lib/jobs/state';
 import { formatBytes, type PopupActions } from '../../lib/popup/view';
 import type { JobRecord } from '../../lib/types';
@@ -119,8 +119,30 @@ function JobBody({ job, actions }: JobCardProps): ReactElement {
 }
 
 export function JobCard({ job, actions }: JobCardProps) {
+  const cardRef = useRef<HTMLElement>(null);
+  const previousJobRef = useRef(job);
+
+  useEffect(() => {
+    const previous = previousJobRef.current;
+    previousJobRef.current = job;
+    const wasCancellable = canCancel(previous);
+    const isCancellable = canCancel(job);
+    if (!wasCancellable || isCancellable) return;
+    // The focused Cancel button disappeared (job moved to saving/terminal).
+    // Keep keyboard users inside the job card instead of dropping to <body>.
+    const active = document.activeElement;
+    if (active === null || active === document.body) {
+      cardRef.current?.focus();
+    }
+  }, [job]);
+
   return (
-    <section className="prygif-job" aria-live="polite" aria-label="Current job">
+    <section
+      ref={cardRef}
+      className="prygif-job"
+      aria-label="Current job"
+      tabIndex={-1}
+    >
       <h2 className="prygif-job-heading">Current job</h2>
       <JobBody job={job} actions={actions} />
     </section>

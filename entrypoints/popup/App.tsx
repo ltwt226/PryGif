@@ -33,7 +33,7 @@ import {
   normalizeStoredSettings,
 } from '../../lib/settings';
 import { parsePostUrl } from '../../lib/site';
-import type { ConversionSettings, PersistedState, PresetId } from '../../lib/types';
+import { PRESET_IDS, type ConversionSettings, type PersistedState, type PresetId } from '../../lib/types';
 
 const RECONCILE_INTERVAL_MS = 3000;
 const MAX_ERROR_DETAIL_LENGTH = 160;
@@ -100,6 +100,10 @@ function sendReconcileNudge(): void {
   }
 }
 
+function sameConversionSettings(a: ConversionSettings, b: ConversionSettings): boolean {
+  return a.lossy === b.lossy && PRESET_IDS.every(id => a.fpsCaps[id] === b.fpsCaps[id]);
+}
+
 function getExtensionVersion(): string {
   try {
     const version = browser.runtime.getManifest().version;
@@ -127,6 +131,7 @@ export default function App() {
   const mountedRef = useRef(true);
   const startingRef = useRef(false);
   const settingsRequestRef = useRef(0);
+  const pendingSettingsRef = useRef<{ requestId: number; settings: ConversionSettings } | null>(null);
   const pendingActionsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -158,7 +163,16 @@ export default function App() {
       const settingsChange = changes[SETTINGS_STORAGE_KEY];
       if (settingsChange) {
         settingsChanged = true;
-        setSettings(normalizeStoredSettings(settingsChange.newValue));
+        const nextSettings = normalizeStoredSettings(settingsChange.newValue);
+        const pending = pendingSettingsRef.current;
+        // Ignore confirmations of older writes while a newer optimistic edit is
+        // pending; adopt the stored value once it matches the latest request.
+        if (pending === null) {
+          setSettings(nextSettings);
+        } else if (sameConversionSettings(pending.settings, nextSettings)) {
+          pendingSettingsRef.current = null;
+          setSettings(nextSettings);
+        }
       }
     };
 
@@ -167,43 +181,33 @@ export default function App() {
     const load = async () => {
       let tabId: number | null = null;
       let tabUrl: string | undefined;
-      try {
-        const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-        if (tab && typeof tab.id === 'number') {
-          tabId = tab.id;
-          tabUrl = tab.url;
+      const readTab = (async () => {
+        try {
+          const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+          if (tab && typeof tab.id === 'number') {
+            tabId = tab.id;
+            tabUrl = tab.url;
+          }
+        } catch {
+          // Treat an unreadable active tab as unsupported.
         }
-      } catch {
-        // Treat an unreadable active tab as unsupported.
-      }
-      if (cancelled) return;
-
-      const post = tabId !== null ? parsePostUrl(tabUrl) : null;
-
-      let stored: PersistedState | null = null;
-      try {
-        stored = await loadState();
-      } catch {
-        stored = null;
-      }
+      })();
+      const [stored, storedSettings] = await Promise.all([
+        loadState().catch(() => null),
+        loadSettings().catch(() => DEFAULT_SETTINGS),
+        readTab,
+      ]);
       if (cancelled) return;
 
       // A storage event that arrived while reading state is already newer.
       if (stored !== null && !stateChanged) {
         setPersisted(stored);
       }
-
-      let storedSettings: ConversionSettings = DEFAULT_SETTINGS;
-      try {
-        storedSettings = await loadSettings();
-      } catch {
-        storedSettings = DEFAULT_SETTINGS;
-      }
-      if (cancelled) return;
-      if (!settingsChanged) {
+      if (!settingsChanged && pendingSettingsRef.current === null) {
         setSettings(storedSettings);
       }
 
+      const post = tabId !== null ? parsePostUrl(tabUrl) : null;
       if (post === null || tabId === null) {
         setPage({ supported: false });
         return;
@@ -269,6 +273,13 @@ export default function App() {
 
   const preset = presetChoice ?? persisted.lastPreset;
 
+  // A previous action error belongs to the job state it was raised against;
+  // clear it when the displayed job changes or finishes.
+  const displayJobKey = displayJob === null ? null : `${displayJob.id}:${displayJob.state}`;
+  useEffect(() => {
+    setActionError(null);
+  }, [displayJobKey]);
+
   const handleSelectMedia = (index: number) => {
     setSelectedMediaIndex(index);
   };
@@ -294,33 +305,41 @@ export default function App() {
   };
 
   const handleOpenSettings = () => {
-    setSettingsError(null);
     setSettingsOpen(true);
   };
 
   const handleCloseSettings = () => {
-    setSettingsError(null);
     setSettingsOpen(false);
   };
 
   const handleChangeSettings = (next: ConversionSettings) => {
     const requestId = settingsRequestRef.current + 1;
     settingsRequestRef.current = requestId;
-    setSettings(next);
+    const requested: ConversionSettings = {
+      lossy: next.lossy,
+      fpsCaps: { ...next.fpsCaps },
+    };
+    pendingSettingsRef.current = { requestId, settings: requested };
+    setSettings(requested);
     setSettingsError(null);
     void (async () => {
       let ok = false;
       try {
         const response: unknown = await browser.runtime.sendMessage({
           type: 'PRYGIF_SET_SETTINGS',
-          settings: next,
+          settings: requested,
         } satisfies PopupToBackground);
         ok = isRecord(response) && response.ok === true;
       } catch {
         ok = false;
       }
       // Only the latest request may roll the UI back; older failures are stale.
+      // On success keep the optimistic value until its storage confirmation
+      // arrives (or a newer request replaces it).
       if (!mountedRef.current || requestId !== settingsRequestRef.current || ok) return;
+      if (pendingSettingsRef.current?.requestId === requestId) {
+        pendingSettingsRef.current = null;
+      }
 
       let stored: ConversionSettings = DEFAULT_SETTINGS;
       try {
@@ -400,8 +419,6 @@ export default function App() {
         ACTION_FAILURE_MESSAGE,
       ),
   };
-
-  if (page === null) return null;
 
   const view: PopupViewModel = {
     page,

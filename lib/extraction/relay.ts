@@ -60,7 +60,8 @@ function readDiagnostics(message: HookMessage): ExtractDiagnostics | undefined {
 function buildResultResponse(statusId: string, message: HookMessage): ExtractResponse {
   const seen = message.seen === true;
   // Page data is untrusted: validate and copy each item, dropping malformed ones.
-  const media = sanitizeMediaList(message.media);
+  // An unseen result never carries media, even if a forged message attached some.
+  const media = seen ? sanitizeMediaList(message.media) : [];
   const status = seen ? (media.length > 0 ? 'found' : 'no-media') : 'not-found';
   const diagnostics = readDiagnostics(message);
   if (diagnostics) {

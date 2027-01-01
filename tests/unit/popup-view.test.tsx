@@ -548,7 +548,7 @@ describe('PopupView job card', () => {
     renderView({ job }, actions);
     const card = screen.getByRole('region', { name: 'Current job' });
 
-    expect(card).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status', { name: 'Job status' })).toHaveAttribute('aria-live', 'polite');
     expect(within(card).getByText('Optimizing…')).toBeInTheDocument();
     expect(within(card).queryByText('Converting…')).not.toBeInTheDocument();
     expect(
@@ -600,7 +600,7 @@ describe('PopupView job card', () => {
     renderView({ job }, actions);
     const card = screen.getByRole('region', { name: 'Current job' });
 
-    expect(card).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status', { name: 'Job status' })).toHaveAttribute('aria-live', 'polite');
     expect(within(card).getByText('Saved to Downloads')).toBeInTheDocument();
     expect(within(card).getByText(FILENAME)).toBeInTheDocument();
     expect(within(card).getByText('29.69 MB')).toBeInTheDocument();
@@ -743,5 +743,78 @@ describe('PopupView action errors', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('The job could not be found.');
     expect(screen.getByText("Couldn't create this GIF")).toBeInTheDocument();
+  });
+});
+
+describe('PopupView loading, focus, and live status', () => {
+  it('renders the header and loading message while the active page is still loading', () => {
+    renderView({ page: null, extraction: { phase: 'loading' } });
+
+    expect(screen.getByRole('heading', { name: 'PryGif' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByText('Reading the post…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grab/ })).not.toBeInTheDocument();
+  });
+
+  it('shows Post instead of @i/web for generic status URLs', () => {
+    renderView({ page: { supported: true, handle: 'i/web', statusId: STATUS_ID } });
+
+    expect(screen.getByText('Post')).toBeInTheDocument();
+    expect(screen.queryByText('@i/web')).not.toBeInTheDocument();
+    expect(screen.getByText(`status ${STATUS_ID}`)).toBeInTheDocument();
+  });
+
+  it('returns focus to the Settings gear after Back closes Settings', () => {
+    const actions = makeActions();
+    const { rerender } = render(
+      <PopupView view={makeView({ settingsOpen: false })} actions={actions} />,
+    );
+
+    rerender(<PopupView view={makeView({ settingsOpen: true })} actions={actions} />);
+    const back = screen.getByRole('button', { name: 'Back' });
+    back.focus();
+    expect(back).toHaveFocus();
+    fireEvent.click(back);
+    expect(actions.onCloseSettings).toHaveBeenCalledTimes(1);
+
+    rerender(<PopupView view={makeView({ settingsOpen: false })} actions={actions} />);
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
+  });
+
+  it('keeps a persistent polite status region and announces job changes', () => {
+    const actions = makeActions();
+    const { rerender } = render(<PopupView view={makeView({ job: null })} actions={actions} />);
+    const status = screen.getByRole('status', { name: 'Job status' });
+
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toBeEmptyDOMElement();
+
+    rerender(
+      <PopupView view={makeView({ job: makeJob('fetching') })} actions={actions} />,
+    );
+    expect(screen.getByRole('status', { name: 'Job status' })).toBe(status);
+    expect(status).toHaveTextContent('Converting…');
+
+    rerender(<PopupView view={makeView({ job: makeJob('done') })} actions={actions} />);
+    expect(status).toHaveTextContent('Saved to Downloads');
+  });
+
+  it('moves focus to the job card when Cancel is replaced after the job stops', () => {
+    const actions = makeActions();
+    const { rerender } = render(
+      <PopupView view={makeView({ job: makeJob('converting') })} actions={actions} />,
+    );
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    expect(cancel).toHaveFocus();
+    fireEvent.click(cancel);
+    expect(actions.onCancel).toHaveBeenCalledWith('job-1');
+
+    rerender(
+      <PopupView view={makeView({ job: makeJob('cancelled') })} actions={actions} />,
+    );
+    const card = screen.getByRole('region', { name: 'Current job' });
+    expect(card).toHaveAttribute('tabindex', '-1');
+    expect(card).toHaveFocus();
   });
 });
