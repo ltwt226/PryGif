@@ -1,58 +1,79 @@
-# PryGif
+<p align="center">
+  <img src="public/icon/128.png" width="96" height="96" alt="PryGif icon">
+</p>
 
-> Renamed to **PryGif** in v0.4.2; v0.4.5 moved the saved-file prefix, storage keys, message types, CSS identifiers, and content-script names to the `prygif` namespace.
+<h1 align="center">PryGif</h1>
 
-A simple way to grab a video or GIF from an X post while browsing in Brave, and turn videos into ready-to-share GIFs, without bouncing between third-party downloader and converter sites.
+<p align="center">Grab a video or GIF from an X post and turn it into a ready-to-share GIF — locally, in your browser.</p>
 
-## Status
+## Install
 
-v1 is implemented as a pure Brave extension built with TypeScript, WXT, and React, converting locally with FFmpeg.wasm (two-pass palette) and gifsicle.wasm in an offscreen document. v0.2 added light/dark popup appearance that follows Brave by default (Aubergine palette, Berry warning, icon-only monitor/sun/moon Appearance toggle). **v0.3.0 added an in-popup Settings screen** behind a header gear: pick one of three theme palettes, set the gifsicle lossy level (15–30), and set the frame-rate cap for each quality preset. **v0.3.1** restored Legacy Slate's original blue accent and moved the `LOCAL ONLY` badge beside the title/version on the left, giving the header controls clear space on the right. **v0.4.0** retires the Aubergine palette theme and adds a dark-only **OLED** theme (pure black canvas); **Aubergine Neutral** is now the default in both light and dark modes, and light mode offers only Aubergine Neutral and Legacy Slate. **v0.4.1** anchors the Settings heading to the right edge of its row, opposite the Back button. **v0.4.2** renames the extension to **PryGif** (manifest, toolbar tooltip, popup title/header, and user-facing messages). **v0.4.3** shortens the media picker's `X GIF` label to `GIF`, matching `Video`. **v0.4.4** changes the Compact preset's default frame-rate cap to **12 fps**. **v0.4.5** moves the remaining identifiers to the PryGif namespace: saved files use the `prygif-` prefix, storage keys and CSS/HTML attributes use `prygif`, and message types, content scripts, and E2E flags use `PRYGIF`/`prygif`; existing stored preferences are not migrated. **v0.4.6** adds the extension icon: a plum tile with a peeled "P" monogram (the P's top-right shoulder folded open in ink), shipped as 16/32/48/96/128 px PNGs and written into the manifest by WXT's `public/icon/` auto-discovery. **v0.4.7** sets the toolbar action's `default_icon` to the same five PNGs so the toolbar shows the peeled-P icon instead of Chromium's generated letter placeholder, and adds `npm run icons` (`scripts/build-icons.mjs`) to re-render the PNGs from `assets/icon.svg` using the installed Brave. **v0.4.8** makes the header logo the first letter of the wordmark: the icon tile sits left of the visible title `ryGif` (20 px, tight 2 px gap), while the heading keeps the accessible name `PryGif`. **v0.4.9** adds **Teal Slate**, a fourth theme palette: Legacy Slate's slate neutrals and yellow warning with teal accents in both light and dark modes. Pre-release review hardening on main (still 0.4.9): dispatch re-checks job liveness before every offscreen RUN, terminal cleanup is serialized so an old job cannot close a new job's document or badge, light-mode `line-strong` borders now clear 3:1 contrast, the manifest requires Chromium 123+, and `verify:manifest` checks exact top-level keys plus all runtime assets. Minor review fixes followed: transient offscreen-probe retry and sanitized job media; popup settings/focus/live-status/keyboard-label polish, immediate shell render, and `/i/web` → `Post`; sorted/capped extraction variants, XHR listener cleanup, pending-query eviction handling, and stricter relay sanitization; offscreen memory hygiene and an actionable conversion-failure message; unit tests for media/run-job and a real scaled/12 fps E2E conversion. Automated checks pass: TypeScript compile, the Vitest unit suite (25 files / 546 tests), the production build with manifest guard, and the Playwright e2e suite against the installed Brave (12/12).
+PryGif is distributed as a zip you load as an unpacked extension in **Brave desktop** or another Chromium-based browser (version 123 or newer). It does not run in Firefox or Safari.
 
-**Manual smoke in real, logged-in Brave:** after loading the production build in their logged-in Brave, the user tried it and reported it working (informal pass; not every edge case on the full checklist—multi-media picker, >60 s warning, every preset, cancel, etc.—was individually confirmed by hand). Automated unit/e2e tests cover the underlying logic and flows; see `docs/decisions.md`.
+**[Download the latest release](https://github.com/ltwt226/PryGif/releases/latest)** · **[Installation guide](INSTALL.md)**
 
-## The idea in one breath
+## How it works
 
-Scroll X, open the post with a video or GIF, click PryGif in the toolbar, confirm, and get the file.
+1. Open a single X post with a video or GIF.
+2. Click **PryGif** in the toolbar.
+3. Pick the media (if there is more than one) and a quality preset, then click **Grab as GIF**.
+4. The finished GIF is saved automatically to your Downloads folder as `prygif-YYYY-MM-DD_HH-MM-SS.gif`.
 
-- Videos download at the highest available quality and convert to GIFs.
-- X "GIF" posts, which are really silent looping videos, also come out as true `.gif` files.
-- Three quality presets in the popup: Match source (default, capped at 1080p), Balanced (≤720p), and Compact (≤480p). Settings lets you lower the frame-rate cap for each preset (Source or 30/24/20/15/12/10/8 fps; defaults Source / 15 / 12). The popup remembers your last preset choice.
-- Light and dark **Appearance** in the header: icon-only monitor (Browser, follows Brave live by default), sun (Light), and moon (Dark), with tooltips; explicit choices are remembered. The `LOCAL ONLY` badge sits with the title/version on the left, while the Appearance switch and a gear for **Settings** sit on the right. Settings lets you pick a **Theme** palette — **Aubergine Neutral** (default in both modes: dark near-neutral black with violet-tinted cards, or violet-tinted light paper), **OLED** (dark mode only: pure black canvas, near-black violet cards, plum accent), **Legacy Slate** (original slate look with blue accent and yellow warning), or **Teal Slate** (the same Legacy Slate neutrals and yellow warning with teal accents in both modes). Light mode lists Aubergine Neutral, Legacy Slate, and Teal Slate; if OLED is selected, switching to light shows Neutral’s light look and switching back to dark restores OLED. Palettes show live swatches.
-- Every finished GIF gets one automatic gifsicle optimization pass. Settings sets the lossy level from 15 to 30 (default 30; higher is smaller with more visible compression). The earlier ~8 MB size target is deferred for now.
-- The finished GIF lands in Brave's Downloads folder as `prygif-YYYY-MM-DD_HH-MM-SS.gif`.
-- The popup shows progress and the result; closing it doesn't cancel the job.
-- No separate tabs, no pasting links, no manual uploads.
+Clips longer than about 60 seconds show a warning and offer **Grab anyway**. Closing the popup does not stop a running job; the toolbar icon shows busy, done, and failed states.
+
+## Features
+
+- **Real GIFs from X videos and GIFs.** X "GIF" posts are really silent looping videos, and PryGif turns them — and regular videos — into true `.gif` files using the highest-quality source available.
+- **Quality presets.** **Match source** keeps up to a 1080p short side at the source frame rate; **Balanced** caps the short side at 720 px and defaults to 15 fps; **Compact** caps it at 480 px and defaults to 12 fps. Presets only scale down and cap frame rate — they never upscale.
+- **Settings.** The gear in the popup header opens Settings: choose the lossy compression level (15–30, default 30), set a frame-rate cap for each preset (Source or 30/24/20/15/12/10/8 fps), and **Restore defaults**. Changes apply to new grabs.
+- **Appearance and themes.** Follow Brave with **Browser**, or pin **Light** or **Dark**. Pick a theme in Settings: **Aubergine Neutral** (default), **OLED** (dark mode only), **Legacy Slate**, or **Teal Slate**.
+- **Private by design.** Conversion runs entirely in your browser with FFmpeg.wasm and gifsicle.wasm in an offscreen document. Nothing is uploaded, and there are no accounts, analytics, tracking, or remote code.
+- **Built for one job at a time.** PryGif converts one GIF at a time, warns before very long clips, and reports failures plainly instead of silently truncating.
+
+## Privacy and permissions
+
+PryGif works locally on your machine and sends no data to any server. It does not have a backend, does not collect analytics, and does not load remote code. It uses your existing logged-in X session in the browser; it does not bypass privacy settings or access restrictions.
+
+| Permission | Why PryGif needs it |
+|---|---|
+| `storage` | Remembers your quality preset, conversion settings, and appearance/theme choices. |
+| `downloads` | Saves the finished GIF to your Downloads folder. |
+| `offscreen` | Runs the local FFmpeg.wasm and gifsicle.wasm conversion in a hidden document so it can finish after the popup closes. |
+| Host access: `x.com`, `twitter.com` (and `www.` variants) | Lets the toolbar popup read the focused post's media information while you are on X. |
+| Host access: `video.twimg.com`, `pbs.twimg.com` | Downloads the selected video/GIF's source media for local conversion. |
+
+PryGif only activates from the toolbar popup on individual post pages — it does not inject buttons or controls into X.
 
 ## Development
 
-Requires Node >= 22 (WXT 0.21) and npm. E2E runs against the installed Brave on Windows (`C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe`; set `BRAVE_PATH` to override) and does not download Playwright browsers. In PowerShell, put Node on PATH first and use `npm.cmd` if `npm.ps1` is blocked.
+Requires **Node.js 22 or newer** and npm. The extension targets Chromium 123+ (Brave on Windows is the primary target).
 
-```powershell
-$env:PATH = 'C:\Program Files\nodejs;' + $env:PATH
-npm.cmd install
-npm.cmd run dev              # WXT dev server with the extension
-npm.cmd run compile          # tsc --noEmit
-npm.cmd test                 # Vitest unit suite
-npm.cmd run build            # production build -> .output/chrome-mv3
-npm.cmd run verify:manifest  # check production manifest, permissions, CSP, icons, no e2e artifacts
-npm.cmd run icons            # re-render public/icon/*.png from assets/icon.svg (installed Brave)
-npm.cmd run fixtures:e2e     # cache the e2e sample MP4 (one-time download)
-npm.cmd run test:e2e         # e2e build + Playwright against installed Brave
+```bash
+npm install
+npm run dev              # WXT dev server for the extension
+npm run compile          # TypeScript check
+npm test                 # Vitest unit tests
+npm run build            # production build -> .output/chrome-mv3
+npm run verify:manifest  # verify production manifest, permissions, CSP, icons, and runtime files
+npm run package          # build + verify + release/prygif-<version>.zip
+npm run fixtures:e2e     # cache the E2E sample video (one-time download)
+npm run test:e2e         # E2E build + Playwright against installed Brave
 ```
 
-To try the production build in Brave: run `npm run build`, then `npm run verify:manifest`, open `brave://extensions`, turn on Developer mode, and load `.output/chrome-mv3` unpacked. The current version (`0.4.9` now) is shown both on `brave://extensions` and in the popup header (`v0.4.9`). Version lives only in `package.json`; bump it with `npm.cmd version patch --no-git-tag-version` (or `minor`/`major`), rebuild, and reload the extension.
-
-`npm run test:e2e` writes an E2E variant into `.output/chrome-mv3` (adds `http://127.0.0.1/*` host access and a test bridge page); run `npm run build && npm run verify:manifest` afterward so the production build is what remains there. `public/ffmpeg/` and `public/gifsicle-worker.js` are generated, gitignored engine assets copied during the build (`npm run prepare:assets`).
+- In PowerShell, if `npm` is blocked by the execution policy, use `npm.cmd` instead.
+- `npm run test:e2e` leaves an E2E variant in `.output/chrome-mv3` (it adds localhost host access and a test bridge page). Run `npm run build && npm run verify:manifest` afterwards so the production build is what remains. E2E uses the installed Brave at its default Windows path; set `BRAVE_PATH` to override it.
+- `npm run package` writes the friend-facing zip to `release/prygif-<version>.zip`, including the extension files, install guide, and license notices.
+- See [`docs/agent.md`](docs/agent.md) for the engineering handbook, architecture contracts, and test details.
 
 ## Docs
 
-- [Product brief](docs/product-brief.md): the manual workflow being replaced, known requirements, and open questions.
-- [Design](docs/superpowers/specs/2026-12-31-prygif-design.md): the approved technical design.
-- [Implementation plan](docs/superpowers/plans/2026-12-31-prygif-implementation.md): task-by-task build plan for v1.
-- [Popup theme design](docs/superpowers/specs/2026-12-31-popup-theme-design.md) and [plan](docs/superpowers/plans/2026-12-31-popup-theme.md): the light/dark theme behavior and build steps.
-- [Settings design](docs/superpowers/specs/2026-12-31-settings-design.md) and [plan](docs/superpowers/plans/2026-12-31-settings.md): the in-popup Settings screen, theme palettes, lossy level, per-preset FPS caps, and per-job conversion snapshots.
-- [OLED theme design](docs/superpowers/specs/2026-12-31-oled-theme-design.md) and [plan](docs/superpowers/plans/2026-12-31-oled-theme.md): the dark-only OLED theme, Aubergine Neutral default, and mode-filtered Theme list.
-- [Theme catalog](docs/themes.md): the four shipped selectable palettes — OLED (dark only, pure black), Aubergine Neutral (default both modes), Legacy Slate (original slate with blue accent and yellow warning), and Teal Slate (Legacy Slate with teal accents in both modes).
-- [Decisions](docs/decisions.md): choices made so far, as the project takes shape.
-- [Agent notes](AGENTS.md): project layout, commands, and guardrails for AI coding agents working in this repo.
-- [Agent handbook](docs/agent.md): detailed engineering decisions, architecture contracts, pipeline/test landmines, and known debt.
+- [Installation guide](INSTALL.md)
+- [Product brief](docs/product-brief.md)
+- [Decisions](docs/decisions.md)
+- [Agent handbook](docs/agent.md)
+- [Theme catalog](docs/themes.md)
+- [Design specs](docs/superpowers/specs) and [implementation plans](docs/superpowers/plans)
+
+## License
+
+PryGif's own code is released under the [MIT License](LICENSE). Bundled third-party components include GPL-2.0-or-later (FFmpeg core) and GPL-2.0 (gifsicle), along with MIT-licensed wrappers and React; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the full texts in [`licenses/`](licenses).
