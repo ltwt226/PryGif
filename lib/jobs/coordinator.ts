@@ -637,7 +637,7 @@ export class JobCoordinator {
       updatedAt: this.deps.now(),
     }));
     if (!persisted) {
-      if (finalize) await this.closeOffscreenBestEffort();
+      if (finalize) await this.finalizeTerminalState();
       return false;
     }
 
@@ -853,11 +853,14 @@ export class JobCoordinator {
    */
   private async finalizeTerminalState(completedSaveJobId: string | null = null): Promise<void> {
     await this.cleanupGate.run(async () => {
-      const latest = await this.deps.loadState();
-      const hasNonTerminal = latest.jobs.some(job => !isTerminalState(job.state));
+      const beforeClose = await this.deps.loadState();
+      const hasNonTerminal = beforeClose.jobs.some(job => !isTerminalState(job.state));
       if (!hasNonTerminal) {
         await this.closeOffscreenBestEffort();
       }
+      // Reload after the awaited close: a dismiss can remove the terminal job
+      // (and clear the badge) while the close is in flight.
+      const latest = await this.deps.loadState();
       await this.deps.setBadge(badgeForJobs(latest.jobs, completedSaveJobId));
     });
   }

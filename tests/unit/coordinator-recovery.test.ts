@@ -1783,6 +1783,49 @@ describe('dispatch and terminal cleanup races', () => {
     expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'fetching' });
     expect(h.lastBadge()).toBe('busy');
   });
+
+  it('does not restore a stale error badge when the job is dismissed during cleanup', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'old-job' })]));
+    const closing = deferred<void>();
+    let closeStarted!: () => void;
+    const closeStartedPromise = new Promise<void>(resolve => {
+      closeStarted = resolve;
+    });
+    h.mocks.closeOffscreen.mockImplementationOnce(() => {
+      closeStarted();
+      return closing.promise;
+    });
+
+    const errorPromise = h.coordinator.handleError('old-job', {
+      code: 'conversion-failed',
+      message: 'Conversion failed.',
+    });
+    await closeStartedPromise;
+
+    const dismiss = await h.coordinator.dismissJob('old-job');
+    expect(dismiss).toEqual({ ok: true });
+    expect(h.stored.jobs).toEqual([]);
+
+    closing.resolve();
+    await errorPromise;
+
+    expect(h.stored.jobs).toEqual([]);
+    expect(h.badgeCalls()).toEqual(['idle', 'idle']);
+  });
+
+  it('runs guarded cleanup when the saving state cannot be persisted', async () => {
+    const h = createHarness(stateWith([jobAt('optimizing', { id: 'job-1' })]));
+    h.mocks.startDownload.mockImplementationOnce(async () => {
+      h.setStored(stateWith([jobAt('cancelled', { id: 'job-1' })]));
+      return 77;
+    });
+
+    await h.coordinator.handleResult('job-1', RESULT);
+
+    expect(h.stored.jobs[0]).toMatchObject({ id: 'job-1', state: 'cancelled' });
+    expect(h.mocks.closeOffscreen).toHaveBeenCalledTimes(1);
+    expect(h.badgeCalls()).toEqual(['idle']);
+  });
 });
 
 describe('init recovery', () => {
