@@ -2,6 +2,12 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2027-01-01: README stays landing-page only; dev/docs move to CONTRIBUTING
+
+- **Development and Docs sections moved out of `README.md` into root `CONTRIBUTING.md`.** README keeps the public landing-page flow (icon/tagline, popup screenshot, Install, How it works, Features, Privacy and permissions, Contributing link, License); the Development commands, packaging notes, and Docs index live in `CONTRIBUTING.md`. This supersedes the "compact development quickstart, docs index" part of the public-release entry below. Reason: friends visiting the repo should see how to install and what PryGif does, not contributor commands and design-doc links.
+- **README now includes a generic popup screenshot.** `docs/screenshots/popup.png` is a 2× capture of the actual built v0.5.0 popup in Brave with sample data (`@example`, status `1234567890123456789`, 12 s 1280×720 video), default Aubergine Neutral appearance in dark mode, and a transparent-padded rounded card with a subtle border/shadow. It was captured by overriding the popup's `tabs.query`/`tabs.sendMessage` for the screenshot only; no product code or UI changed. README embeds it at 428 px wide with descriptive alt text. Recapture when the popup UI changes.
+- **Docs references updated:** `AGENTS.md` and `docs/agent.md` point development commands at `CONTRIBUTING.md`; `INSTALL.md`'s More section links both README and CONTRIBUTING. No version bump, release, or asset change; the v0.5.0 release remains the current downloadable build.
+
 ## 2027-01-01: Public repository, MIT license, and v0.5.0 release
 
 - **The repository is public and v0.5.0 is the first public release.** Version bumped 0.4.9 → 0.5.0 for the first public GitHub release; no product behavior, manifest permissions, or CSP changed. Distribution stays option 1 from the distribution discussion: a release zip (`release/prygif-0.5.0.zip`) loaded as an unpacked extension in Brave or another Chromium 123+ browser. No extension store listing, signing, or auto-update; friends update by extracting the new zip into the same folder and clicking Reload.
