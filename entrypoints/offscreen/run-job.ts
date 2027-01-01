@@ -158,18 +158,9 @@ async function outputEntryToBytes(entry: unknown): Promise<Uint8Array | null> {
 }
 
 function toGifBlobPart(bytes: Uint8Array): BlobPart {
-  // Blob accepts an ArrayBuffer directly, avoiding a full-size copy when the
-  // output view covers its whole ArrayBuffer (the common gifsicle case).
-  if (
-    bytes.buffer instanceof ArrayBuffer &&
-    bytes.byteOffset === 0 &&
-    bytes.byteLength === bytes.buffer.byteLength
-  ) {
-    return bytes.buffer;
-  }
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy;
+  // Blob copies only the viewed bytes from a Uint8Array view, so no extra
+  // full-size copy is needed. The runtime bytes are ArrayBuffer-backed.
+  return bytes as Uint8Array<ArrayBuffer>;
 }
 
 async function optimizeGif(rawBytes: Uint8Array, lossy: number): Promise<Uint8Array> {
@@ -178,7 +169,14 @@ async function optimizeGif(rawBytes: Uint8Array, lossy: number): Promise<Uint8Ar
   gifsicle.tool.worker = () => runtimeUrl('gifsicle-worker.js');
 
   // The wrapper hangs on typed-array views; give it a standalone ArrayBuffer.
-  const inputBuffer = rawBytes.slice().buffer as ArrayBuffer;
+  // Reuse the existing buffer when the raw bytes already cover all of it;
+  // only partial views need a copied standalone buffer.
+  const inputBuffer =
+    rawBytes.buffer instanceof ArrayBuffer &&
+    rawBytes.byteOffset === 0 &&
+    rawBytes.byteLength === rawBytes.buffer.byteLength
+      ? rawBytes.buffer
+      : (rawBytes.slice().buffer as ArrayBuffer);
   let outputs: Awaited<ReturnType<typeof gifsicle.run>>;
   try {
     outputs = await gifsicle.run({

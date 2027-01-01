@@ -8,14 +8,13 @@ import {
   type SimpleResponse,
   type StartJobResponse,
 } from '../messages';
-import { sanitizeMediaItem } from '../media';
+import { sanitizeMediaItem, sanitizeMediaVariant } from '../media';
 import { isPresetId } from '../presets';
 import {
   createConversionSnapshot,
   isValidConversionSettings,
   normalizeSettings,
 } from '../settings';
-import { isAllowedSourceUrl } from '../site';
 import type {
   ConversionSettings,
   JobError,
@@ -166,9 +165,14 @@ function validateStartMedia(input: { media: MediaItem }): { media: MediaItem } |
   if (!Array.isArray(rawMedia.variants) || rawMedia.variants.length === 0) {
     return { error: 'The selected media has no video variants.' };
   }
+  for (const rawVariant of rawMedia.variants as unknown[]) {
+    if (!sanitizeMediaVariant(rawVariant)) {
+      return { error: 'The selected media has an invalid video variant.' };
+    }
+  }
   const media = sanitizeMediaItem(rawMedia);
-  if (!media || media.variants.length !== rawMedia.variants.length) {
-    return { error: 'The selected media has an invalid video variant.' };
+  if (!media) {
+    return { error: 'The selected media item is invalid.' };
   }
   return { media };
 }

@@ -29,7 +29,7 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function sanitizeVariant(raw: unknown): MediaVariant | null {
+export function sanitizeMediaVariant(raw: unknown): MediaVariant | null {
   const variant = asRecord(raw);
   if (!variant) return null;
   if (
@@ -70,7 +70,7 @@ export function sanitizeMediaItem(raw: unknown): MediaItem | null {
   const variants: MediaVariant[] = [];
   const seenUrls = new Set<string>();
   for (const rawVariant of media.variants) {
-    const variant = sanitizeVariant(rawVariant);
+    const variant = sanitizeMediaVariant(rawVariant);
     if (!variant || seenUrls.has(variant.url)) continue;
     seenUrls.add(variant.url);
     variants.push(variant);

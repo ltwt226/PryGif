@@ -209,8 +209,13 @@ describe('runConversionJob', () => {
     expect(gifsicleOptions.input).toHaveLength(1);
     expect(gifsicleOptions.input[0]!.name).toBe('in.gif');
     expect(gifsicleOptions.input[0]!.file).toBeInstanceOf(ArrayBuffer);
+    expect(gifsicleOptions.input[0]!.file).toBe(hoisted.state.rawGif.buffer);
     expect(gifsicleOptions.input[0]!.file.byteLength).toBe(4);
     expect(gifsicleOptions.command).toEqual(['-O2 --lossy=20 in.gif -o /out/out.gif']);
+    const createBlobUrl = URL.createObjectURL as unknown as ReturnType<typeof vi.fn>;
+    const blob = createBlobUrl.mock.calls[0]?.[0] as Blob;
+    expect(blob.size).toBe(3);
+    expect(blob.type).toBe('image/gif');
 
     expect(phases).toEqual(['converting', 'optimizing']);
     expect(result).toEqual({

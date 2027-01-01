@@ -90,6 +90,14 @@ export function formatPostHandle(handle: string): string {
   return handle === 'i/web' ? 'Post' : `@${handle}`;
 }
 
+function announcedFilename(job: JobRecord): string {
+  if (typeof job.savedName === 'string') {
+    const name = job.savedName.trim().split(/[\\/]/).pop() ?? '';
+    if (name.length > 0) return name;
+  }
+  return job.filename;
+}
+
 /** Text announced by the popup's persistent polite status region for the current job. */
 export function jobStatusAnnouncement(job: JobRecord | null): string {
   if (job === null) return '';
@@ -102,10 +110,14 @@ export function jobStatusAnnouncement(job: JobRecord | null): string {
     case 'saving':
       return 'Job status: Optimizing…';
     case 'done':
-      return 'Job status: Saved to Downloads';
-    case 'error':
-      return "Job status: Couldn't create this GIF";
+      return `Job status: Saved to Downloads. ${announcedFilename(job)}`;
+    case 'error': {
+      const message = typeof job.error?.message === 'string' ? job.error.message.trim() : '';
+      return message.length > 0
+        ? `Job status: Couldn't create this GIF. ${message}`
+        : "Job status: Couldn't create this GIF";
+    }
     case 'cancelled':
-      return 'Job status: Stopped';
+      return 'Job status: Stopped. No file was saved.';
   }
 }

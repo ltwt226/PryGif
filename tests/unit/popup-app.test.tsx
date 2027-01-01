@@ -435,6 +435,32 @@ describe('App settings', () => {
     });
   });
 
+  it('adopts a later storage change after a successful save emits no storage event', async () => {
+    const save = deferred<unknown>();
+    fakeBrowser.runtime.sendMessage.mockImplementation(message => {
+      if (message.type === 'PRYGIF_SET_SETTINGS') return save.promise;
+      return Promise.resolve({ ok: true });
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Grab as GIF' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    const slider = screen.getByRole('slider', { name: 'Lossy compression' });
+    fireEvent.change(slider, { target: { value: '18' } });
+    await act(async () => {
+      save.resolve({ ok: true });
+    });
+    expect(slider).toHaveValue('18');
+
+    emitSettings(
+      storedSettings({
+        lossy: 19,
+        fpsCaps: { 'match-source': null, balanced: 15, compact: 12 },
+      }),
+    );
+    expect(slider).toHaveValue('19');
+  });
+
   it('ignores stale settings confirmations while a newer change is in flight', async () => {
     mockStoredSettings(CUSTOM_SETTINGS);
     const first = deferred<unknown>();
@@ -461,7 +487,7 @@ describe('App settings', () => {
     emitSettings(
       storedSettings({
         lossy: 27,
-        fpsCaps: { 'match-source': 24, balanced: 12, compact: 8 },
+        fpsCaps: { 'match-source': 24, balanced: null, compact: 8 },
       }),
     );
 
@@ -480,6 +506,15 @@ describe('App settings', () => {
     );
     expect(slider).toHaveValue('27');
     expect(balanced).toHaveValue('10');
+
+    emitSettings(
+      storedSettings({
+        lossy: 17,
+        fpsCaps: { 'match-source': 30, balanced: 20, compact: 10 },
+      }),
+    );
+    expect(slider).toHaveValue('17');
+    expect(balanced).toHaveValue('20');
   });
 });
 

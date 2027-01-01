@@ -481,6 +481,32 @@ describe('startJob', () => {
     expect(normalizeState(h.stored)).toEqual(h.stored);
   });
 
+  it('accepts valid duplicate and over-cap variants and stores the sanitized capped copy', async () => {
+    const h = createHarness();
+    const rawVariants = Array.from({ length: 20 }, (_, index) => ({
+      url: `https://video.twimg.com/v/${index + 1}.mp4`,
+      bitrate: (index + 1) * 1000,
+    }));
+    rawVariants.push({ ...rawVariants[19]! });
+    const rawMedia = { ...MEDIA, variants: rawVariants } as unknown as MediaItem;
+
+    const response = await h.coordinator.startJob({
+      statusId: '123',
+      preset: 'match-source',
+      media: rawMedia,
+    });
+
+    expect(response.ok).toBe(true);
+    const storedVariants = h.stored.jobs[0]!.media.variants;
+    expect(storedVariants).toHaveLength(16);
+    expect(storedVariants.map(variant => variant.bitrate)).toEqual([
+      20000, 19000, 18000, 17000, 16000, 15000, 14000, 13000,
+      12000, 11000, 10000, 9000, 8000, 7000, 6000, 5000,
+    ]);
+    expect(new Set(storedVariants.map(variant => variant.url)).size).toBe(16);
+    expect(normalizeState(h.stored)).toEqual(h.stored);
+  });
+
   it('marks the job failed when ensureOffscreen rejects and closes offscreen best-effort', async () => {
     const initialJob = jobAt('queued', { id: 'job-1' });
     const h = createHarness(stateWith([]));

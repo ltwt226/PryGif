@@ -795,8 +795,51 @@ describe('PopupView loading, focus, and live status', () => {
     expect(screen.getByRole('status', { name: 'Job status' })).toBe(status);
     expect(status).toHaveTextContent('Converting…');
 
-    rerender(<PopupView view={makeView({ job: makeJob('done') })} actions={actions} />);
+    rerender(
+      <PopupView
+        view={makeView({
+          job: makeJob('done', {
+            downloadId: 7,
+            savedName: 'C:\\Users\\me\\Downloads\\prygif-x.gif',
+          }),
+        })}
+        actions={actions}
+      />,
+    );
     expect(status).toHaveTextContent('Saved to Downloads');
+    expect(status).toHaveTextContent('prygif-x.gif');
+
+    rerender(
+      <PopupView
+        view={makeView({
+          job: makeJob('error', {
+            error: { code: 'conversion-failed', message: 'Try a smaller preset or try again.' },
+          }),
+        })}
+        actions={actions}
+      />,
+    );
+    expect(status).toHaveTextContent("Couldn't create this GIF");
+    expect(status).toHaveTextContent('Try a smaller preset or try again.');
+  });
+
+  it('does not move focus to the job card when Cancel was never focused', () => {
+    const actions = makeActions();
+    const { rerender } = render(
+      <PopupView
+        view={makeView({ extraction: readyStatus('no-media'), job: makeJob('optimizing') })}
+        actions={actions}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+
+    rerender(
+      <PopupView
+        view={makeView({ extraction: readyStatus('no-media'), job: makeJob('saving') })}
+        actions={actions}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Current job' })).not.toHaveFocus();
   });
 
   it('moves focus to the job card when Cancel is replaced after the job stops', () => {

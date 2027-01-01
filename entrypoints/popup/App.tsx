@@ -131,7 +131,11 @@ export default function App() {
   const mountedRef = useRef(true);
   const startingRef = useRef(false);
   const settingsRequestRef = useRef(0);
-  const pendingSettingsRef = useRef<{ requestId: number; settings: ConversionSettings } | null>(null);
+  const pendingSettingsRef = useRef<{
+    requestId: number;
+    settings: ConversionSettings;
+    acknowledged: boolean;
+  } | null>(null);
   const pendingActionsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -170,6 +174,11 @@ export default function App() {
         if (pending === null) {
           setSettings(nextSettings);
         } else if (sameConversionSettings(pending.settings, nextSettings)) {
+          pendingSettingsRef.current = null;
+          setSettings(nextSettings);
+        } else if (pending.acknowledged) {
+          // The latest save was acknowledged and may have emitted no change
+          // event (for example a no-op write); this is a newer/external value.
           pendingSettingsRef.current = null;
           setSettings(nextSettings);
         }
@@ -319,7 +328,7 @@ export default function App() {
       lossy: next.lossy,
       fpsCaps: { ...next.fpsCaps },
     };
-    pendingSettingsRef.current = { requestId, settings: requested };
+    pendingSettingsRef.current = { requestId, settings: requested, acknowledged: false };
     setSettings(requested);
     setSettingsError(null);
     void (async () => {
@@ -333,10 +342,17 @@ export default function App() {
       } catch {
         ok = false;
       }
-      // Only the latest request may roll the UI back; older failures are stale.
-      // On success keep the optimistic value until its storage confirmation
-      // arrives (or a newer request replaces it).
-      if (!mountedRef.current || requestId !== settingsRequestRef.current || ok) return;
+      // Only the latest request may update or roll the UI back; older responses
+      // are stale.
+      if (!mountedRef.current || requestId !== settingsRequestRef.current) return;
+      if (ok) {
+        // Usually the matching storage.onChanged clears pending first. If the
+        // write was a no-op or its event was suppressed, mark it acknowledged
+        // so a later differing storage change is not blocked forever.
+        const pending = pendingSettingsRef.current;
+        if (pending?.requestId === requestId) pending.acknowledged = true;
+        return;
+      }
       if (pendingSettingsRef.current?.requestId === requestId) {
         pendingSettingsRef.current = null;
       }
