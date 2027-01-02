@@ -2,6 +2,10 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2027-01-02: Observe X GraphQL responses on api.x.com/api.twitter.com
+
+- **The page hook allows the exact origins `https://api.x.com` and `https://api.twitter.com` in addition to the page's own origin when observing X GraphQL/API responses**, only when the page origin is one of the four accepted X/Twitter origins (`x.com`, `www.x.com`, `twitter.com`, `www.twitter.com`). Reason: X's web client now fetches GraphQL data (for example `TweetDetail`/`TweetResultByRestId`) from `https://api.x.com`; the previous same-origin-only check ignored every real response, so the popup waited for the 5 s relay timeout and reported it couldn't read the post (it never captured media). Lookalike hosts (for example `api.x.com.evil.example`), other third-party hosts, non-X pages, and non-matching API paths remain rejected; source-media URL validation is unchanged. Regression tests cover allowed `api.x.com`, lookalike rejection, and non-X page rejection. Verified against the real post on X in Firefox 162: extraction resolves `found` with the highest-bitrate variant in ~3 ms.
+
 ## 2027-01-02: Firefox desktop support (Windows + Linux), version 0.6.0
 
 - **Firefox 128+ desktop support is added from the same source tree and single version (`0.6.0`).** `package.json` remains the only version source; a Firefox build (`.output/firefox-mv2`) ships alongside the unchanged Chromium MV3 build (`.output/chrome-mv3`), with no Firefox fork or separate version. The claimed and documented targets are Firefox desktop 128+ on **Windows and Linux**; macOS is not claimed or tested. Reason: the owner wants a Firefox version that also works on Linux as a second download on the same GitHub release.

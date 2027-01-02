@@ -176,6 +176,41 @@ describe('installPageHook', () => {
     expect(now[0]!.media).toHaveLength(1);
   });
 
+  it('observes X GraphQL fetches on api.x.com and rejects lookalike or non-X origins', async () => {
+    const win = createPage();
+    win.fetch = vi
+      .fn(() => Promise.resolve(jsonResponse({ data: { tweet: videoTweet('321') } })))
+      .mockName('fetch') as unknown as typeof fetch;
+    const posted = capturePosted(win);
+    installPageHook(win);
+
+    sendToHook(win, { channel: HOOK_CHANNEL, kind: 'query', requestId: 'q-api', statusId: '321' });
+
+    await win.fetch('https://api.x.com.evil.example/graphql/test/TweetDetail');
+    await flush();
+    expect(resultsFor(posted, 'q-api')).toHaveLength(0);
+
+    await win.fetch('https://api.x.com/graphql/test/TweetDetail');
+    await flush();
+    const result = resultsFor(posted, 'q-api')[0];
+    expect(result).toMatchObject({ statusId: '321', seen: true });
+    expect(result?.media).toHaveLength(1);
+  });
+
+  it('does not observe api.x.com requests from a non-X page', async () => {
+    const win = createPage(undefined, 'https://evil.example/');
+    win.fetch = vi
+      .fn(() => Promise.resolve(jsonResponse({ data: { tweet: videoTweet('654') } })))
+      .mockName('fetch') as unknown as typeof fetch;
+    const posted = capturePosted(win);
+    installPageHook(win);
+
+    await win.fetch('https://api.x.com/graphql/test/TweetDetail');
+    await flush();
+    sendToHook(win, { channel: HOOK_CHANNEL, kind: 'query', requestId: 'q-nonx', statusId: '654' });
+    expect(resultsFor(posted, 'q-nonx')).toHaveLength(0);
+  });
+
   it('distinguishes a seen photo-only status from an unseen status', async () => {
     const win = createPage();
     let payload: unknown = { data: { tweet: photoTweet('303') } };
