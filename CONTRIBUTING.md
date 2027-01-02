@@ -43,7 +43,7 @@ Each script fails on version drift, E2E artifacts or `127.0.0.1` host access, an
 
 The Mozilla-signed `prygif-<version>-firefox.xpi` is produced by AMO, not by this repository. Signing is a manual release step:
 
-1. Create a free [Add-ons for Firefox (AMO)](https://addons.mozilla.org/developers/) account and API credentials (the add-on ID is `prygif@ltwt226.github.io`). Keep credentials out of the repository and CI — never commit them.
+1. Create a free [Add-ons for Firefox (AMO)](https://addons.mozilla.org/developers/) account (the add-on ID is `prygif@ltwt226.github.io`). API credentials are only needed for CLI signing, not for the manual web upload below; keep any credentials out of the repository and CI — never commit them.
 2. From the release commit, create the source archive:
 
    ```bash

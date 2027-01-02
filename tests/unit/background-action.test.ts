@@ -23,9 +23,15 @@ describe('resolveActionApi', () => {
 
   it('returns a no-op API when neither exists', () => {
     const resolved = resolveActionApi(undefined, undefined);
+    expect(typeof resolved.setBadgeText).toBe('function');
+    expect(typeof resolved.setBadgeBackgroundColor).toBe('function');
+    const setBadgeBackgroundColor = resolved.setBadgeBackgroundColor;
+    if (typeof setBadgeBackgroundColor !== 'function') {
+      throw new Error('no-op API must define setBadgeBackgroundColor');
+    }
     expect(() => {
       void resolved.setBadgeText({ text: 'x' });
-      void resolved.setBadgeBackgroundColor?.({ color: '#000000' });
+      void setBadgeBackgroundColor({ color: '#000000' });
     }).not.toThrow();
   });
 });

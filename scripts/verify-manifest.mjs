@@ -135,6 +135,25 @@ function checkManifestKeys(manifest, expectedKeys) {
   );
 }
 
+/** Fails closed on extra or missing keys of a nested manifest object. */
+function checkObjectKeys(label, value, expectedKeys) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    errors.push(`${label} must be an object (got ${describe(value)})`);
+    return;
+  }
+  const actualKeys = Object.keys(value);
+  const unexpectedKeys = actualKeys.filter((key) => !expectedKeys.includes(key));
+  const missingKeys = expectedKeys.filter((key) => !Object.hasOwn(value, key));
+  check(
+    unexpectedKeys.length === 0,
+    `${label} has unexpected keys: ${JSON.stringify(unexpectedKeys)}`,
+  );
+  check(
+    missingKeys.length === 0,
+    `${label} is missing expected keys: ${JSON.stringify(missingKeys)}`,
+  );
+}
+
 /** Fails closed unless the manifest has exactly the hook + relay content scripts. */
 function checkContentScripts(manifest) {
   const contentScripts = manifest.content_scripts;
@@ -235,7 +254,10 @@ function checkIconMap(label, iconMap) {
 }
 
 function checkNoLocalhostPermission(label, list) {
-  if (!isStringArray(list)) return;
+  if (!isStringArray(list)) {
+    errors.push(`${label} must be an array of strings (got ${describe(list)})`);
+    return;
+  }
   check(
     !list.some((origin) => origin.includes('127.0.0.1')),
     `${label} must not include 127.0.0.1 in the production manifest`,
@@ -299,6 +321,23 @@ if (isFirefox) {
     `manifest_version must be 2 (got ${describe(manifest.manifest_version)})`,
   );
   checkManifestKeys(manifest, EXPECTED_FIREFOX_MANIFEST_KEYS);
+  checkObjectKeys('background', manifest.background, ['persistent', 'scripts']);
+  checkObjectKeys('browser_action', manifest.browser_action, [
+    'default_icon',
+    'default_popup',
+    'default_title',
+  ]);
+  checkObjectKeys('browser_specific_settings', manifest.browser_specific_settings, ['gecko']);
+  checkObjectKeys(
+    'browser_specific_settings.gecko',
+    manifest.browser_specific_settings?.gecko,
+    ['id', 'strict_min_version', 'data_collection_permissions'],
+  );
+  checkObjectKeys(
+    'browser_specific_settings.gecko.data_collection_permissions',
+    manifest.browser_specific_settings?.gecko?.data_collection_permissions,
+    ['required'],
+  );
   check(
     manifest.browser_action && manifest.browser_action.default_popup === 'popup.html',
     `browser_action.default_popup must be "popup.html" (got ${describe(manifest.browser_action?.default_popup)})`,

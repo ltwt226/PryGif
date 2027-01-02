@@ -27,6 +27,38 @@ describe('createFirefoxOffscreenDocuments', () => {
     expect(doc.querySelectorAll('iframe')).toHaveLength(1);
   });
 
+  it('creates a single hidden iframe under concurrent createDocument calls', async () => {
+    const doc = backgroundDoc();
+    const documents = createFirefoxOffscreenDocuments(doc, URL);
+
+    await Promise.all([documents.createDocument(), documents.createDocument()]);
+
+    const frames = doc.querySelectorAll('iframe');
+    expect(frames).toHaveLength(1);
+    const frame = frames[0] as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toBe(URL);
+    expect(frame.style.display).toBe('none');
+    expect(frame.getAttribute('aria-hidden')).toBe('true');
+    await expect(documents.hasDocument()).resolves.toBe(true);
+  });
+
+  it('falls back to documentElement when the document has no body', async () => {
+    const doc = backgroundDoc();
+    doc.documentElement.removeChild(doc.body);
+    expect(doc.body).toBeNull();
+    const documents = createFirefoxOffscreenDocuments(doc, URL);
+
+    await documents.createDocument();
+
+    const frames = doc.documentElement.querySelectorAll('iframe');
+    expect(frames).toHaveLength(1);
+    const frame = frames[0] as HTMLIFrameElement;
+    expect(frame.parentElement).toBe(doc.documentElement);
+    expect(frame.getAttribute('src')).toBe(URL);
+    expect(frame.style.display).toBe('none');
+    await expect(documents.hasDocument()).resolves.toBe(true);
+  });
+
   it('closes idempotently and creates a fresh iframe after close or removal', async () => {
     const doc = backgroundDoc();
     const documents = createFirefoxOffscreenDocuments(doc, URL);
