@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { resolveActionApi } from '../lib/background/action';
 import {
   OFFSCREEN_PATH,
   createBadgeController,
@@ -7,6 +8,7 @@ import {
 } from '../lib/background/chrome';
 import { createChromeOffscreenDocuments } from '../lib/background/chrome-host';
 import { createBackgroundController } from '../lib/background/controller';
+import { createFirefoxOffscreenDocuments } from '../lib/background/firefox-host';
 import { createOffscreenLifecycle, createQueryOffscreenStatus } from '../lib/background/offscreen';
 import {
   JobCoordinator,
@@ -18,16 +20,6 @@ import type { OffscreenRunResponse } from '../lib/messages';
 import type { JobRecord } from '../lib/types';
 
 const DEFAULT_START_ERROR = 'Could not start the conversion. Please try again.';
-
-const offscreenUrl = browser.runtime.getURL(`/${OFFSCREEN_PATH}`);
-const documents = createChromeOffscreenDocuments({
-  getDocumentUrl: () => offscreenUrl,
-  getContexts: (filter) => chrome.runtime.getContexts(filter),
-  createDocument: (options) => chrome.offscreen.createDocument(options),
-  closeDocument: () => chrome.offscreen.closeDocument(),
-});
-const queryStatus = createQueryOffscreenStatus((message) => browser.runtime.sendMessage(message));
-const offscreen = createOffscreenLifecycle({ documents, queryStatus });
 
 async function runOffscreen(job: JobRecord): Promise<OffscreenRunResponse> {
   try {
@@ -72,10 +64,18 @@ async function showDownload(downloadId: number): Promise<void> {
 export default defineBackground({
   persistent: { firefox: true },
   main: () => {
-    const badge = createBadgeController({
-      setBadgeText: (details) => browser.action.setBadgeText(details),
-      setBadgeBackgroundColor: (details) => browser.action.setBadgeBackgroundColor(details),
-    });
+    const offscreenUrl = browser.runtime.getURL(`/${OFFSCREEN_PATH}`);
+    const documents = import.meta.env.FIREFOX
+      ? createFirefoxOffscreenDocuments(document, offscreenUrl)
+      : createChromeOffscreenDocuments({
+          getDocumentUrl: () => offscreenUrl,
+          getContexts: (filter) => chrome.runtime.getContexts(filter),
+          createDocument: (options) => chrome.offscreen.createDocument(options),
+          closeDocument: () => chrome.offscreen.closeDocument(),
+        });
+    const queryStatus = createQueryOffscreenStatus((message) => browser.runtime.sendMessage(message));
+    const offscreen = createOffscreenLifecycle({ documents, queryStatus });
+    const badge = createBadgeController(resolveActionApi(browser.action, browser.browserAction));
 
     const deps: CoordinatorDeps = {
       loadState,
