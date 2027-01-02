@@ -1,113 +1,33 @@
 import { browser } from 'wxt/browser';
 import {
   OFFSCREEN_PATH,
-  OFFSCREEN_READY_POLL_MS,
-  OFFSCREEN_READY_TIMEOUT_MS,
   createBadgeController,
-  delay,
-  getOffscreenProbe,
-  isMissingOffscreenError,
   isOffscreenRunResponse,
-  isOffscreenStatus,
   waitForDownloadWith,
 } from '../lib/background/chrome';
+import { createChromeOffscreenDocuments } from '../lib/background/chrome-host';
 import { createBackgroundController } from '../lib/background/controller';
+import { createOffscreenLifecycle, createQueryOffscreenStatus } from '../lib/background/offscreen';
 import {
   JobCoordinator,
   type CoordinatorDeps,
 } from '../lib/jobs/coordinator';
 import { loadState, saveState } from '../lib/jobs/state';
 import { loadSettings, resolveJobConversion, saveSettings } from '../lib/settings';
-import type { OffscreenProbe, OffscreenRunResponse, OffscreenStatus } from '../lib/messages';
+import type { OffscreenRunResponse } from '../lib/messages';
 import type { JobRecord } from '../lib/types';
 
 const DEFAULT_START_ERROR = 'Could not start the conversion. Please try again.';
 
-async function hasOffscreenDocument(): Promise<boolean> {
-  const documentUrl = chrome.runtime.getURL(OFFSCREEN_PATH);
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: ['OFFSCREEN_DOCUMENT'],
-    documentUrls: [documentUrl],
-  });
-  return contexts.length > 0;
-}
-
-async function queryOffscreenStatus(): Promise<OffscreenStatus | null> {
-  try {
-    const response: unknown = await browser.runtime.sendMessage({ type: 'PRYGIF_OFFSCREEN_STATUS' });
-    return isOffscreenStatus(response) ? response : null;
-  } catch {
-    return null;
-  }
-}
-
-async function ensureOffscreen(): Promise<void> {
-  if (!(await hasOffscreenDocument())) {
-    try {
-      await chrome.offscreen.createDocument({
-        url: OFFSCREEN_PATH,
-        reasons: ['WORKERS', 'BLOBS'],
-        justification: 'Convert media to GIF locally',
-      });
-    } catch (error) {
-      // A concurrent caller may have created the single allowed document
-      // between the context check and createDocument(). Continue only when an
-      // offscreen document now exists; otherwise surface the failure.
-      let exists = false;
-      try {
-        exists = await hasOffscreenDocument();
-      } catch {
-        exists = false;
-      }
-      if (!exists) throw error;
-    }
-  }
-
-  // Wait until the new document answers a status query so the RUN message
-  // cannot race its message listener.
-  const deadline = Date.now() + OFFSCREEN_READY_TIMEOUT_MS;
-  for (;;) {
-    const status = await queryOffscreenStatus();
-    if (status !== null) return;
-    if (Date.now() >= deadline) {
-      throw new Error('The conversion engine did not start in time. Please try again.');
-    }
-    await delay(OFFSCREEN_READY_POLL_MS);
-  }
-}
-
-async function closeOffscreen(): Promise<void> {
-  let exists = true;
-  try {
-    exists = await hasOffscreenDocument();
-  } catch {
-    // If contexts cannot be queried, fall through and let closeDocument decide.
-  }
-  if (!exists) return;
-
-  try {
-    await chrome.offscreen.closeDocument();
-  } catch (error) {
-    // Closing is idempotent: a document may already have closed between the
-    // context check and closeDocument().
-    if (isMissingOffscreenError(error)) return;
-    let stillExists = true;
-    try {
-      stillExists = await hasOffscreenDocument();
-    } catch {
-      stillExists = true;
-    }
-    if (!stillExists) return;
-    throw error;
-  }
-}
-
-async function getOffscreenStatus(): Promise<OffscreenProbe | null> {
-  return await getOffscreenProbe({
-    hasDocument: hasOffscreenDocument,
-    queryStatus: queryOffscreenStatus,
-  });
-}
+const offscreenUrl = browser.runtime.getURL(`/${OFFSCREEN_PATH}`);
+const documents = createChromeOffscreenDocuments({
+  getDocumentUrl: () => offscreenUrl,
+  getContexts: (filter) => chrome.runtime.getContexts(filter),
+  createDocument: (options) => chrome.offscreen.createDocument(options),
+  closeDocument: () => chrome.offscreen.closeDocument(),
+});
+const queryStatus = createQueryOffscreenStatus((message) => browser.runtime.sendMessage(message));
+const offscreen = createOffscreenLifecycle({ documents, queryStatus });
 
 async function runOffscreen(job: JobRecord): Promise<OffscreenRunResponse> {
   try {
@@ -162,9 +82,9 @@ export default defineBackground(() => {
     saveSettings,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
-    ensureOffscreen,
-    closeOffscreen,
-    getOffscreenStatus,
+    ensureOffscreen: offscreen.ensureOffscreen,
+    closeOffscreen: offscreen.closeOffscreen,
+    getOffscreenStatus: offscreen.getOffscreenStatus,
     runOffscreen,
     startDownload,
     waitForDownload,
@@ -173,9 +93,7 @@ export default defineBackground(() => {
   };
 
   const coordinator = new JobCoordinator(deps);
-  const controller = createBackgroundController(coordinator, {
-    offscreenUrl: chrome.runtime.getURL(OFFSCREEN_PATH),
-  });
+  const controller = createBackgroundController(coordinator, { offscreenUrl });
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) =>
     controller.handleRuntimeMessage(message, sender, sendResponse),
