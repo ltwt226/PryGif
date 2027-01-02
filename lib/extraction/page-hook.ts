@@ -11,6 +11,20 @@ type HookWindow = Window & { [key: symbol]: unknown };
 
 const INSTALLED_FLAG = Symbol.for('prygif.pageHook.installed');
 const OBSERVED_URL_PATTERN = /\/graphql\/|\/i\/api\/|\/2\/timeline/;
+const X_PAGE_ORIGINS = new Set([
+  'https://x.com',
+  'https://www.x.com',
+  'https://twitter.com',
+  'https://www.twitter.com',
+]);
+const X_API_ORIGINS = new Set(['https://api.x.com', 'https://api.twitter.com']);
+
+function isObservedOrigin(parsedOrigin: string, pageOrigin: string): boolean {
+  return (
+    parsedOrigin === pageOrigin ||
+    (X_PAGE_ORIGINS.has(pageOrigin) && X_API_ORIGINS.has(parsedOrigin))
+  );
+}
 const INLINE_JSON_MAX_LENGTH = 3_000_000;
 const INLINE_STATE_KEYS = ['__INITIAL_STATE__', '__NEXT_DATA__'] as const;
 // The hook only ever posts to its own window; the page's MAIN world can read
@@ -124,7 +138,7 @@ export function installPageHook(win: Window = window): void {
       } else {
         parsed = new UrlCtor(raw);
       }
-      if (origin && origin !== 'null' && parsed.origin !== origin) return null;
+      if (origin && origin !== 'null' && !isObservedOrigin(parsed.origin, origin)) return null;
       const target = parsed.pathname + parsed.search;
       return OBSERVED_URL_PATTERN.test(target) ? parsed.href : null;
     } catch {
