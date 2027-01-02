@@ -1,5 +1,6 @@
 // Packages the verified production build and distribution docs/licenses into
-// release/prygif-<version>.zip for a GitHub release.
+// release/prygif-<version>.zip (Chrome) or release/prygif-<version>-firefox.zip
+// (Firefox) for a GitHub release.
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -14,7 +15,9 @@ import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const buildDir = path.join(root, '.output', 'chrome-mv3');
+const isFirefox = process.argv.includes('--firefox');
+const buildDir = path.join(root, '.output', isFirefox ? 'firefox-mv2' : 'chrome-mv3');
+const buildCommand = isFirefox ? 'npm run build:firefox' : 'npm run build';
 const releaseDir = path.join(root, 'release');
 
 const BUNDLED_REPO_FILES = [
@@ -45,7 +48,7 @@ function collectBuildFiles(dir, prefix = '', files = {}) {
 
 function main() {
   if (!existsSync(buildDir) || !statSync(buildDir).isDirectory()) {
-    throw new Error(`${path.relative(root, buildDir)} is missing; run "npm run build" first`);
+    throw new Error(`${path.relative(root, buildDir)} is missing; run "${buildCommand}" first`);
   }
 
   const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
@@ -55,7 +58,7 @@ function main() {
 
   const entries = collectBuildFiles(buildDir);
   if (!Object.hasOwn(entries, 'manifest.json')) {
-    throw new Error('build has no manifest.json; run "npm run build" first');
+    throw new Error(`build has no manifest.json; run "${buildCommand}" first`);
   }
 
   let manifest;
@@ -66,22 +69,26 @@ function main() {
   }
   if (manifest.version !== version) {
     throw new Error(
-      `manifest version ${JSON.stringify(manifest.version)} does not match package.json ${version}; run "npm run build"`,
+      `manifest version ${JSON.stringify(manifest.version)} does not match package.json ${version}; run "${buildCommand}"`,
     );
   }
 
   for (const artifact of E2E_ARTIFACTS) {
     if (Object.hasOwn(entries, artifact)) {
-      throw new Error(`build contains E2E artifact ${artifact}; rebuild the production extension`);
+      throw new Error(`build contains E2E artifact ${artifact}; run "${buildCommand}" to rebuild the production extension`);
     }
   }
+  const permissionLists = [manifest.permissions, manifest.host_permissions];
   if (
-    Array.isArray(manifest.host_permissions) &&
-    manifest.host_permissions.some(
-      (permission) => typeof permission === 'string' && permission.includes('127.0.0.1'),
+    permissionLists.some(
+      (list) =>
+        Array.isArray(list) &&
+        list.some((permission) => typeof permission === 'string' && permission.includes('127.0.0.1')),
     )
   ) {
-    throw new Error('build manifest contains the E2E 127.0.0.1 host permission; rebuild the production extension');
+    throw new Error(
+      `build manifest contains the E2E 127.0.0.1 host permission; run "${buildCommand}" to rebuild the production extension`,
+    );
   }
 
   for (const relativePath of BUNDLED_REPO_FILES) {
@@ -107,7 +114,10 @@ function main() {
   const archive = zipSync(ordered, { level: 6, mtime: ARCHIVE_MTIME });
 
   mkdirSync(releaseDir, { recursive: true });
-  const zipPath = path.join(releaseDir, `prygif-${version}.zip`);
+  const zipPath = path.join(
+    releaseDir,
+    isFirefox ? `prygif-${version}-firefox.zip` : `prygif-${version}.zip`,
+  );
   writeFileSync(zipPath, archive);
 
   const sha256 = createHash('sha256').update(archive).digest('hex');
