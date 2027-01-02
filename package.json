@@ -12,6 +12,7 @@
     "prepare:assets": "node scripts/prepare-assets.mjs",
     "icons": "node scripts/build-icons.mjs",
     "build": "node scripts/prepare-assets.mjs && wxt build",
+    "build:firefox": "node scripts/prepare-assets.mjs && wxt build -b firefox",
     "build:e2e": "node scripts/prepare-e2e-build.mjs",
     "fixtures:e2e": "node scripts/fetch-e2e-fixture.mjs",
     "compile": "tsc --noEmit",
@@ -19,6 +20,7 @@
     "test:e2e": "npm run build:e2e && playwright test",
     "package": "npm run build && npm run verify:manifest && node scripts/package-release.mjs",
     "verify:manifest": "node scripts/verify-manifest.mjs",
+    "verify:manifest:firefox": "node scripts/verify-manifest.mjs --firefox",
     "postinstall": "wxt prepare"
   },
   "dependencies": {

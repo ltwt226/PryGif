@@ -69,33 +69,36 @@ async function showDownload(downloadId: number): Promise<void> {
   await browser.downloads.show(downloadId);
 }
 
-export default defineBackground(() => {
-  const badge = createBadgeController({
-    setBadgeText: (details) => browser.action.setBadgeText(details),
-    setBadgeBackgroundColor: (details) => browser.action.setBadgeBackgroundColor(details),
-  });
+export default defineBackground({
+  persistent: { firefox: true },
+  main: () => {
+    const badge = createBadgeController({
+      setBadgeText: (details) => browser.action.setBadgeText(details),
+      setBadgeBackgroundColor: (details) => browser.action.setBadgeBackgroundColor(details),
+    });
 
-  const deps: CoordinatorDeps = {
-    loadState,
-    saveState,
-    loadSettings,
-    saveSettings,
-    now: () => Date.now(),
-    newId: () => crypto.randomUUID(),
-    ensureOffscreen: offscreen.ensureOffscreen,
-    closeOffscreen: offscreen.closeOffscreen,
-    getOffscreenStatus: offscreen.getOffscreenStatus,
-    runOffscreen,
-    startDownload,
-    waitForDownload,
-    showDownload,
-    setBadge: badge.setBadge,
-  };
+    const deps: CoordinatorDeps = {
+      loadState,
+      saveState,
+      loadSettings,
+      saveSettings,
+      now: () => Date.now(),
+      newId: () => crypto.randomUUID(),
+      ensureOffscreen: offscreen.ensureOffscreen,
+      closeOffscreen: offscreen.closeOffscreen,
+      getOffscreenStatus: offscreen.getOffscreenStatus,
+      runOffscreen,
+      startDownload,
+      waitForDownload,
+      showDownload,
+      setBadge: badge.setBadge,
+    };
 
-  const coordinator = new JobCoordinator(deps);
-  const controller = createBackgroundController(coordinator, { offscreenUrl });
+    const coordinator = new JobCoordinator(deps);
+    const controller = createBackgroundController(coordinator, { offscreenUrl });
 
-  browser.runtime.onMessage.addListener((message, sender, sendResponse) =>
-    controller.handleRuntimeMessage(message, sender, sendResponse),
-  );
+    browser.runtime.onMessage.addListener((message, sender, sendResponse) =>
+      controller.handleRuntimeMessage(message, sender, sendResponse),
+    );
+  },
 });

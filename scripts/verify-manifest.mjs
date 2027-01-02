@@ -1,14 +1,21 @@
-// Build-time guard for the production MV3 manifest.
-// Reads .output/chrome-mv3/manifest.json and fails unless the built
+// Build-time guard for the production MV3 (Chrome) and MV2 (Firefox) manifests.
+// Reads .output/chrome-mv3 or .output/firefox-mv2 and fails unless the built
 // extension matches the approved permission, host, and CSP contract.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const OUTPUT_DIR = path.resolve(SCRIPT_DIR, '..', '.output', 'chrome-mv3');
+const isFirefox = process.argv.includes('--firefox');
+const OUTPUT_DIR = path.resolve(
+  SCRIPT_DIR,
+  '..',
+  '.output',
+  isFirefox ? 'firefox-mv2' : 'chrome-mv3',
+);
 const MANIFEST_PATH = path.join(OUTPUT_DIR, 'manifest.json');
 const PACKAGE_PATH = path.resolve(SCRIPT_DIR, '..', 'package.json');
+const BUILD_COMMAND = isFirefox ? 'npm run build:firefox' : 'npm run build';
 
 const EXPECTED_PERMISSIONS = ['storage', 'downloads', 'offscreen'];
 const EXPECTED_HOST_PERMISSIONS = [
@@ -19,6 +26,13 @@ const EXPECTED_HOST_PERMISSIONS = [
   'https://video.twimg.com/*',
   'https://pbs.twimg.com/*',
 ];
+const EXPECTED_FIREFOX_PERMISSIONS = [
+  'storage',
+  'downloads',
+  ...EXPECTED_HOST_PERMISSIONS,
+];
+const EXPECTED_FIREFOX_GECKO_ID = 'prygif@ltwt226.github.io';
+const EXPECTED_FIREFOX_MIN_VERSION = '128.0';
 const EXPECTED_CSP =
   "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';";
 const EXPECTED_CONTENT_SCRIPT_MATCHES = [
@@ -41,6 +55,19 @@ const EXPECTED_MANIFEST_KEYS = [
   'minimum_chrome_version',
   'action',
   'background',
+  'content_scripts',
+];
+const EXPECTED_FIREFOX_MANIFEST_KEYS = [
+  'manifest_version',
+  'name',
+  'description',
+  'version',
+  'icons',
+  'permissions',
+  'browser_specific_settings',
+  'browser_action',
+  'background',
+  'content_security_policy',
   'content_scripts',
 ];
 const REQUIRED_RUNTIME_FILES = [
@@ -90,6 +117,21 @@ function checkStringSet(label, actual, expected) {
       (missing.length ? `; missing ${JSON.stringify(missing)}` : '') +
       (extra.length ? `; unexpected ${JSON.stringify(extra)}` : '') +
       ')',
+  );
+}
+
+/** Fails closed on extra or missing top-level manifest keys. */
+function checkManifestKeys(manifest, expectedKeys) {
+  const actualKeys = Object.keys(manifest);
+  const unexpectedKeys = actualKeys.filter((key) => !expectedKeys.includes(key));
+  const missingKeys = expectedKeys.filter((key) => !Object.hasOwn(manifest, key));
+  check(
+    unexpectedKeys.length === 0,
+    `manifest has unexpected top-level keys: ${JSON.stringify(unexpectedKeys)}`,
+  );
+  check(
+    missingKeys.length === 0,
+    `manifest is missing expected top-level keys: ${JSON.stringify(missingKeys)}`,
   );
 }
 
@@ -192,8 +234,29 @@ function checkIconMap(label, iconMap) {
   }
 }
 
+function checkNoLocalhostPermission(label, list) {
+  if (!isStringArray(list)) return;
+  check(
+    !list.some((origin) => origin.includes('127.0.0.1')),
+    `${label} must not include 127.0.0.1 in the production manifest`,
+  );
+}
+
+function listFiles(dir) {
+  if (!existsSync(dir)) return [];
+  const files = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const entryPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...listFiles(entryPath));
+    else if (entry.isFile()) files.push(entryPath);
+  }
+  return files;
+}
+
 if (!existsSync(MANIFEST_PATH)) {
-  console.error(`manifest check FAILED: ${MANIFEST_PATH} does not exist. Run "npm run build" first.`);
+  console.error(
+    `manifest check FAILED: ${MANIFEST_PATH} does not exist. Run "${BUILD_COMMAND}" first.`,
+  );
   process.exit(1);
 }
 
@@ -218,7 +281,7 @@ try {
   process.exit(1);
 }
 
-check(manifest.manifest_version === 3, `manifest_version must be 3 (got ${describe(manifest.manifest_version)})`);
+// Identity and asset checks shared by both browser manifests.
 check(manifest.name === 'PryGif', `name must be "PryGif" (got ${describe(manifest.name)})`);
 check(
   typeof manifest.version === 'string' && manifest.version.length > 0,
@@ -228,36 +291,102 @@ check(
   manifest.version === packageVersion,
   `version must match package.json (${describe(packageVersion)}; got ${describe(manifest.version)})`,
 );
-check(
-  manifest.action && manifest.action.default_popup === 'popup.html',
-  `action.default_popup must be "popup.html" (got ${describe(manifest.action?.default_popup)})`,
-);
-// The toolbar action needs its own default_icon map; manifest.icons alone
-// leaves Chromium showing a generated letter placeholder for the action.
 checkIconMap('icons', manifest.icons);
-checkIconMap('action.default_icon', manifest.action?.default_icon);
-check(
-  manifest.background?.service_worker === 'background.js',
-  `background.service_worker must be "background.js" (got ${describe(manifest.background?.service_worker)})`,
-);
-check(
-  manifest.minimum_chrome_version === EXPECTED_MIN_CHROME_VERSION,
-  `minimum_chrome_version must be ${JSON.stringify(EXPECTED_MIN_CHROME_VERSION)} (got ${describe(manifest.minimum_chrome_version)})`,
-);
 
-// Fail closed on extra manifest surfaces (optional permissions, web-accessible
-// resources, externally_connectable, update_url, keys, etc.).
-const actualKeys = Object.keys(manifest);
-const unexpectedKeys = actualKeys.filter((key) => !EXPECTED_MANIFEST_KEYS.includes(key));
-const missingKeys = EXPECTED_MANIFEST_KEYS.filter((key) => !Object.hasOwn(manifest, key));
-check(
-  unexpectedKeys.length === 0,
-  `manifest has unexpected top-level keys: ${JSON.stringify(unexpectedKeys)}`,
-);
-check(
-  missingKeys.length === 0,
-  `manifest is missing expected top-level keys: ${JSON.stringify(missingKeys)}`,
-);
+if (isFirefox) {
+  check(
+    manifest.manifest_version === 2,
+    `manifest_version must be 2 (got ${describe(manifest.manifest_version)})`,
+  );
+  checkManifestKeys(manifest, EXPECTED_FIREFOX_MANIFEST_KEYS);
+  check(
+    manifest.browser_action && manifest.browser_action.default_popup === 'popup.html',
+    `browser_action.default_popup must be "popup.html" (got ${describe(manifest.browser_action?.default_popup)})`,
+  );
+  check(
+    manifest.browser_action?.default_title === 'PryGif',
+    `browser_action.default_title must be "PryGif" (got ${describe(manifest.browser_action?.default_title)})`,
+  );
+  checkIconMap('browser_action.default_icon', manifest.browser_action?.default_icon);
+  check(
+    isStringArray(manifest.background?.scripts) &&
+      manifest.background.scripts.length === 1 &&
+      manifest.background.scripts[0] === 'background.js',
+    `background.scripts must equal ["background.js"] (got ${describe(manifest.background?.scripts)})`,
+  );
+  check(
+    manifest.background?.persistent === true,
+    `background.persistent must be true (got ${describe(manifest.background?.persistent)})`,
+  );
+  check(
+    manifest.background?.service_worker === undefined,
+    `background.service_worker must not be present in the Firefox manifest (got ${describe(manifest.background?.service_worker)})`,
+  );
+  checkStringSet('permissions', manifest.permissions, EXPECTED_FIREFOX_PERMISSIONS);
+  check(
+    !Object.hasOwn(manifest, 'host_permissions'),
+    `host_permissions must not be present in the Firefox manifest (got ${describe(manifest.host_permissions)})`,
+  );
+  checkNoLocalhostPermission('permissions', manifest.permissions);
+  const gecko = manifest.browser_specific_settings?.gecko;
+  check(
+    gecko?.id === EXPECTED_FIREFOX_GECKO_ID,
+    `browser_specific_settings.gecko.id must be ${JSON.stringify(EXPECTED_FIREFOX_GECKO_ID)} (got ${describe(gecko?.id)})`,
+  );
+  check(
+    gecko?.strict_min_version === EXPECTED_FIREFOX_MIN_VERSION,
+    `browser_specific_settings.gecko.strict_min_version must be ${JSON.stringify(EXPECTED_FIREFOX_MIN_VERSION)} (got ${describe(gecko?.strict_min_version)})`,
+  );
+  checkStringSet(
+    'browser_specific_settings.gecko.data_collection_permissions.required',
+    gecko?.data_collection_permissions?.required,
+    ['none'],
+  );
+  check(
+    manifest.update_url === undefined,
+    `update_url must not be present in the Firefox manifest (got ${describe(manifest.update_url)})`,
+  );
+  check(
+    gecko?.update_url === undefined,
+    `browser_specific_settings.gecko.update_url must not be present (got ${describe(gecko?.update_url)})`,
+  );
+  check(
+    manifest.content_security_policy === EXPECTED_CSP,
+    `content_security_policy must be ${JSON.stringify(EXPECTED_CSP)} ` +
+      `(got ${describe(manifest.content_security_policy)})`,
+  );
+} else {
+  check(manifest.manifest_version === 3, `manifest_version must be 3 (got ${describe(manifest.manifest_version)})`);
+  check(
+    manifest.action && manifest.action.default_popup === 'popup.html',
+    `action.default_popup must be "popup.html" (got ${describe(manifest.action?.default_popup)})`,
+  );
+  // The toolbar action needs its own default_icon map; manifest.icons alone
+  // leaves Chromium showing a generated letter placeholder for the action.
+  checkIconMap('action.default_icon', manifest.action?.default_icon);
+  check(
+    manifest.background?.service_worker === 'background.js',
+    `background.service_worker must be "background.js" (got ${describe(manifest.background?.service_worker)})`,
+  );
+  check(
+    manifest.minimum_chrome_version === EXPECTED_MIN_CHROME_VERSION,
+    `minimum_chrome_version must be ${JSON.stringify(EXPECTED_MIN_CHROME_VERSION)} (got ${describe(manifest.minimum_chrome_version)})`,
+  );
+
+  // Fail closed on extra manifest surfaces (optional permissions, web-accessible
+  // resources, externally_connectable, update_url, keys, etc.).
+  checkManifestKeys(manifest, EXPECTED_MANIFEST_KEYS);
+
+  checkStringSet('permissions', manifest.permissions, EXPECTED_PERMISSIONS);
+  checkStringSet('host_permissions', manifest.host_permissions, EXPECTED_HOST_PERMISSIONS);
+  checkNoLocalhostPermission('host_permissions', manifest.host_permissions);
+
+  check(
+    manifest.content_security_policy?.extension_pages === EXPECTED_CSP,
+    `content_security_policy.extension_pages must be ${JSON.stringify(EXPECTED_CSP)} ` +
+      `(got ${describe(manifest.content_security_policy?.extension_pages)})`,
+  );
+}
 
 for (const runtimeFile of REQUIRED_RUNTIME_FILES) {
   const runtimePath = path.join(OUTPUT_DIR, runtimeFile);
@@ -269,39 +398,12 @@ for (const runtimeFile of REQUIRED_RUNTIME_FILES) {
   );
 }
 
-checkStringSet('permissions', manifest.permissions, EXPECTED_PERMISSIONS);
-checkStringSet('host_permissions', manifest.host_permissions, EXPECTED_HOST_PERMISSIONS);
-
-if (isStringArray(manifest.host_permissions)) {
-  check(
-    !manifest.host_permissions.some((origin) => origin.includes('127.0.0.1')),
-    'host_permissions must not include 127.0.0.1 in the production manifest',
-  );
-}
-
-check(
-  manifest.content_security_policy?.extension_pages === EXPECTED_CSP,
-  `content_security_policy.extension_pages must be ${JSON.stringify(EXPECTED_CSP)} ` +
-    `(got ${describe(manifest.content_security_policy?.extension_pages)})`,
-);
-
 checkContentScripts(manifest);
 
 // E2E-only artifacts and compile-time flags must never leak into production.
 for (const artifact of ['bridge.html', 'bridge.js']) {
   const artifactPath = path.join(OUTPUT_DIR, artifact);
   check(!existsSync(artifactPath), `${artifactPath} must not exist in the production build`);
-}
-
-function listFiles(dir) {
-  if (!existsSync(dir)) return [];
-  const files = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const entryPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...listFiles(entryPath));
-    else if (entry.isFile()) files.push(entryPath);
-  }
-  return files;
 }
 
 for (const file of listFiles(OUTPUT_DIR)) {
