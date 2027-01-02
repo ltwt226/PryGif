@@ -2,6 +2,11 @@
 
 Lightweight decision log. Newest first. Add an entry whenever a real choice is made, with the reason and what it rules out.
 
+## 2027-01-02: Firefox manual smoke reported working on Windows and Linux
+
+- **The owner tested the Firefox 0.6.0 build in real Firefox on Windows and Linux and reported it working.** On Windows, a real X video post extracted to the media picker and exported `prygif-2027-01-02_15-41-26.gif`; Linux was also reported working. This is an **informal pass** like the Brave smoke: the full edge-case checklist in `docs/agent.md` (multi-media picker, >60 s warning, every preset, cancel, Show in folder, dismiss, themes/settings, X GIF posts, etc.) was not individually hand-confirmed. The extraction/popup path on the owner's previously stuck X post was additionally verified against X in Firefox 162 after the `api.x.com` origin fix.
+- **Still pending before release:** AMO unlisted signing and signed-`.xpi` install/update validation (manual step with the owner's AMO account; no credentials in the repo or CI). No product code changed for this status entry.
+
 ## 2027-01-02: Observe X GraphQL responses on api.x.com/api.twitter.com
 
 - **The page hook allows the exact origins `https://api.x.com` and `https://api.twitter.com` in addition to the page's own origin when observing X GraphQL/API responses**, only when the page origin is one of the four accepted X/Twitter origins (`x.com`, `www.x.com`, `twitter.com`, `www.twitter.com`). Reason: X's web client now fetches GraphQL data (for example `TweetDetail`/`TweetResultByRestId`) from `https://api.x.com`; the previous same-origin-only check ignored every real response, so the popup waited for the 5 s relay timeout and reported it couldn't read the post (it never captured media). Lookalike hosts (for example `api.x.com.evil.example`), other third-party hosts, non-X pages, and non-matching API paths remain rejected; source-media URL validation is unchanged. Regression tests cover allowed `api.x.com`, lookalike rejection, and non-X page rejection. Verified against the real post on X in Firefox 162: extraction resolves `found` with the highest-bitrate variant in ~3 ms.
