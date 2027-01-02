@@ -1,7 +1,7 @@
 # PryGif Firefox (Windows + Linux) support — design
 
 **Date:** 2027-01-02
-**Status:** Draft — awaiting approval
+**Status:** Approved (2027-01-02)
 **Scope:** Add a Firefox desktop build (Windows and Linux) of PryGif from the same source tree and version, released as an unlisted AMO-signed `.xpi` alongside the existing Brave/Chromium zip. No separate Firefox version, no product-behavior changes, no store listing.
 
 ## Why
